@@ -71,7 +71,16 @@ textarea.c{min-height:110px;resize:vertical}
 </div>
 <div class="g" id="repMembersWrap" style="display:none"><label>课题组成员及分工</label><textarea class="c" id="repMembers" rows="2" placeholder="成员姓名及分工，如：张三（组长·整体监督）、李四（宣传监督）……"></textarea></div>
 <div class="g"><label style="display:flex;justify-content:space-between;align-items:center"><span>模板文件（可选，仅提取结构）</span><button type="button" class="btn btn-o" style="padding:5px 12px;font-size:12px;margin:0" onclick="document.getElementById('tplF').click()">上传Word/TXT模板</button></label><input type="file" id="tplF" accept=".docx,.txt" hidden onchange="loadTpl(this)"><textarea class="c" id="tpl" placeholder="可粘贴模板结构要求，或上传模板文件；模板里的示例内容不会被写入你的材料"></textarea><div id="tplTip" style="font-size:12px;color:var(--light)"></div></div>
-<div class="g"><label>我的全部工作素材（唯一内容来源）</label><textarea class="c" id="material" style="min-height:180px" placeholder="粘贴你的真实工作内容、实践过程、案例、数据，所有正文只从这里提取"></textarea></div>
+<div class="g">
+<label>工作素材 / 资料附件（唯一内容来源）</label>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px">
+<button type="button" class="btn btn-o" style="padding:6px 12px;font-size:12px" onclick="document.getElementById('matF').click()">上传资料附件（docx / txt / pdf，可多选）</button>
+<span id="matTip" style="font-size:12px;color:var(--light)"></span>
+</div>
+<input type="file" id="matF" accept=".docx,.txt,.pdf" multiple hidden onchange="loadMaterialFiles(this)">
+<div id="matPrev" style="margin-bottom:6px"></div>
+<textarea class="c" id="material" style="min-height:160px" placeholder="粘贴真实工作内容，或上传上方资料附件；所有正文只从这里提取，缺失处标注待补充，不编造"></textarea>
+</div>
 <div class="g"><label id="labPhoto">实践照片（自动嵌入报告末尾）</label><div class="upload" onclick="document.getElementById('imgF').click()">点击上传实践照片，可多选</div><input type="file" id="imgF" accept="image/*" multiple hidden onchange="loadImgs(this)"><div class="imgs" id="imgPrev"></div></div>
 <button class="btn btn-p" id="startBtn" onclick="startFlow()">开始生成</button>
 
@@ -113,7 +122,7 @@ confirmBox=$('confirmBox'),modalMask=$('modalMask'),resultPanel=$('resultPanel')
 type=$('type'),nameInput=$('name'),college=$('college'),dept=$('dept'),resultType=$('resultType'),company=$('company'),dateInput=$('date'),
 caseNum=$('caseNum'),materialEl=$('material'),startBtn=$('startBtn'),outlineEdit=$('outlineEdit'),
 repCode=$('repCode'),repMembers=$('repMembers'),caseNumWrap=$('caseNumWrap'),repCodeWrap=$('repCodeWrap'),repMembersWrap=$('repMembersWrap');
-let imgs=[],parsedMaterial='',finalOutline='',finalText='';
+let imgs=[],materialFiles=[],parsedMaterial='',finalOutline='',finalText='';
 function appToast(msg,type){
   var box=document.getElementById('appToast');
   if(!box){ box=document.createElement('div'); box.id='appToast';
@@ -216,6 +225,70 @@ function renderImgPrev(){
  imgPrev.innerHTML=imgs.map((x,i)=>`<div style="width:150px"><img src="${x.url}" style="width:150px;height:110px;object-fit:cover;border-radius:6px"><textarea placeholder="填写本张照片说明（不填自动生成）" style="width:100%;height:60px;font-size:11px;margin-top:4px;border:1px solid #e2e8f0;border-radius:4px;padding:4px" onchange="imgs[${i}].caption=this.value">${x.caption}</textarea></div>`).join('');
 }
 
+// ===== 资料附件解析（docx/txt/pdf），解析文本并入素材 =====
+function ensurePdfjs(){
+  return new Promise((resolve,reject)=>{
+    if(window.pdfjsLib){resolve();return;}
+    var sc=document.createElement('script');
+    sc.src='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+    sc.onload=()=>{ try{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';}catch(e){} resolve(); };
+    sc.onerror=()=>reject(new Error('PDF 解析库加载失败（需联网）'));
+    document.head.appendChild(sc);
+  });
+}
+async function parseMaterialFile(f){
+  const name=f.name;
+  const ext=name.split('.').pop().toLowerCase();
+  if(ext==='txt'){ return await f.text(); }
+  if(ext==='docx'){
+    const buf=await f.arrayBuffer();
+    const r=await mammoth.extractRawText({arrayBuffer:buf});
+    return r.value||'';
+  }
+  if(ext==='pdf'){
+    await ensurePdfjs();
+    const buf=await f.arrayBuffer();
+    const pdf=await pdfjsLib.getDocument({data:buf}).promise;
+    const pages=[];
+    for(let pi=1;pi<=pdf.numPages;pi++){
+      const p=await pdf.getPage(pi);
+      const c=await p.getTextContent();
+      pages.push(c.items.map(it=>it.str).join(' '));
+    }
+    return pages.join('\n');
+  }
+  throw new Error('不支持的文件类型：'+name);
+}
+async function loadMaterialFiles(input){
+  const files=[...input.files];
+  if(!files.length)return;
+  const tip=$('matTip');
+  for(const f of files){
+    try{
+      tip.textContent='⏳ 正在解析：'+f.name;
+      const text=(await parseMaterialFile(f)).trim();
+      if(text) materialFiles.push({name:f.name,text});
+      else appToast(f.name+' 未提取到文字（可能是扫描件）','error');
+    }catch(e){ appToast('解析失败：'+f.name+'，'+e.message,'error'); }
+  }
+  tip.textContent=materialFiles.length?('已解析 '+materialFiles.length+' 个附件'):'';
+  renderMatPrev();
+  input.value='';
+}
+function renderMatPrev(){
+  const box=$('matPrev');
+  if(!materialFiles.length){box.innerHTML='';return;}
+  box.innerHTML=materialFiles.map((m,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--border);border-radius:6px;padding:6px 10px;margin-bottom:6px;background:#f8fafc;font-size:12px">
+    <span>📎 ${m.name}（${m.text.length} 字）</span>
+    <button type="button" class="btn btn-o" style="padding:3px 10px;font-size:11px;margin:0" onclick="removeMaterialFile(${i})">移除</button>
+  </div>`).join('');
+}
+function removeMaterialFile(i){ materialFiles.splice(i,1); renderMatPrev(); $('matTip').textContent=materialFiles.length?('已解析 '+materialFiles.length+' 个附件'):''; }
+function attachmentMaterial(){
+  if(!materialFiles.length)return '';
+  return materialFiles.map(m=>'【附件：'+m.name+'】\n'+m.text).join('\n\n');
+}
+
 
 async function extractPureStructure(tplText){
  if(!tplText||tplText.trim().length<10)return '';
@@ -245,7 +318,7 @@ async function startFlow(){
  }else{
   info=`姓名：${nameInput.value}\n学院：${college.value}\n系（教研室）：${dept.value}\n成果类型：${resultType.value}\n实践单位：${company.value}\n时间：${dateInput.value}\n材料类型：${type.value}`;
  }
- let fullMaterial=info+'\n\n工作素材：\n'+materialEl.value;
+ let fullMaterial=info+'\n\n工作素材：\n'+materialEl.value+(materialFiles.length?'\n\n'+attachmentMaterial():'');
  let rawTpl=tpl.value;
  let tplKeywords=extractTemplateKeywords(rawTpl);
  window._tplKeywords=tplKeywords;
@@ -940,7 +1013,7 @@ async function exportSpeechOutline(e){
 }
 
 // 强制挂载全局，保证onclick可访问
-Object.assign(window,{startFlow,confirmOutline,exportWord,exportPPT,exportSpeechOutline,loadTpl,loadImgs,copyAll,fetchAiPptSlides,splitCases,buildPptStructure,cleanText,reviewFullText,rewriteChapter,toggleChapterPanel,splitChapters});
+Object.assign(window,{startFlow,confirmOutline,exportWord,exportPPT,exportSpeechOutline,loadTpl,loadImgs,copyAll,fetchAiPptSlides,splitCases,buildPptStructure,cleanText,reviewFullText,rewriteChapter,toggleChapterPanel,splitChapters,loadMaterialFiles,removeMaterialFile});
 </script>
 </body>
 </html>
