@@ -7,6 +7,7 @@
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/docx@9.16.2/dist/index.iife.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
 <style>
 :root{--primary:#1e40af;--success:#16a34a;--danger:#dc2626;--bg:#f1f5f9;--card:#fff;--border:#e2e8f0;--text:#1e293b;--light:#64748b}
 *{margin:0;padding:0;box-sizing:border-box;font-family:"Microsoft YaHei",sans-serif}
@@ -1007,12 +1008,12 @@ function dataUrlToBuf(durl){
   for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
   return arr;
 }
-// 各图项在 docx 内的重建：build 返回 docx 元素数组；keys 与网页锚点一致
+// 各图项：html 为网页预览片段（截图源），fallback 为截图失败/表格项的原生表格或网格兜底；keys 与网页锚点一致
 function dxFigItems(){
   const C=docx.AlignmentType.CENTER;
   return [
     {re:/^一、项目概况/, items:[
-      {keys:['立项背景','项目概况','总体思路','党建引领','建设背景','背景'],build:()=>[
+      {keys:['立项背景','项目概况','总体思路','党建引领','建设背景','背景'],html:figFrameworkHtml(),fallback:()=>[
         dxPara('党建引领 · 立德树人',{bold:true,align:C}),
         dxGrid([[
           {lines:['思想引领','理论学习·主题党日']},
@@ -1020,16 +1021,16 @@ function dxFigItems(){
           {lines:['服务融合','专业服务·校园健康']}
         ]]),
         dxPara('“一融双高” · 服务师生健康成长',{bold:true,align:C})]},
-      {keys:['融合机制','党建与专业','共建','双高','机制保障','组织保障'],build:()=>[
+      {keys:['融合机制','党建与专业','共建','双高','机制保障','组织保障'],html:figMechanismHtml(),fallback:()=>[
         dxGrid([['思想引领','评估干预'],['组织保障','训练指导'],['作风锤炼','健康宣教']]),
         dxPara('⇄ 党建侧 ⇄ 专业侧 ⇄',{align:C,size:18}),
         dxGrid([['组织共建','活动共办','资源共享','成效共评']])]}
     ]},
     {re:/^二、研究目标/, items:[
-      {keys:['组织架构','工作室','队伍分工','分工','组织体系','架构'],build:()=>[
+      {keys:['组织架构','工作室','队伍分工','分工','组织体系','架构'],html:figOrgHtml(),fallback:()=>[
         dxPara('党员运动健康工作室（主持人）',{bold:true,align:C}),
         dxGrid([['志愿服务队','宣传组','资料组','培训组']])]},
-      {keys:['需求分析','服务对象','师生需求','健康现状','人群','问题分析'],build:()=>[
+      {keys:['需求分析','服务对象','师生需求','健康现状','人群','问题分析'],html:figNeedsHtml(),fallback:()=>[
         dxTable(['需求类别','说明'],[
           ['体态与慢性劳损','圆肩驼背、腰背劳损、关节不适等'],
           ['运动损伤防护','扭伤、拉伤、劳损后康复与预防'],
@@ -1037,36 +1038,36 @@ function dxFigItems(){
           ['健康管理与宣教','健康知识、生活方式与习惯养成']])]}
     ]},
     {re:/^三、实施过程/, items:[
-      {keys:['阶段安排','实施阶段','五阶段','时间安排','阶段进度','准备期','启动期','实施期','深化期','总结推广'],build:()=>[
+      {keys:['阶段安排','实施阶段','五阶段','时间安排','阶段进度','准备期','启动期','实施期','深化期','总结推广'],html:stageTableHtml(),fallback:()=>[
         dxTable(['阶段','时间区间','主要工作'],REPORT_STAGES.map(s=>[s.stage,s.period,s.work]))]},
-      {keys:['实施路线','推进路径','阶段推进','工作步骤','阶段安排'],build:()=>[
+      {keys:['实施路线','推进路径','阶段推进','工作步骤','阶段安排'],html:figRoadmapHtml(),fallback:()=>[
         dxGrid([REPORT_STAGES.map(s=>({lines:[s.stage,s.period],align:C}))])]},
-      {keys:['服务流程','工作流程','对接','评估筛查','方案制定','干预训练','随访回访','闭环'],build:()=>[
+      {keys:['服务流程','工作流程','对接','评估筛查','方案制定','干预训练','随访回访','闭环'],html:figServiceFlowHtml(),fallback:()=>[
         dxGrid([['需求对接','评估筛查','方案制定','干预训练','宣教指导','随访回访']])]},
-      {keys:['志愿队伍','队伍建设','人员分工','分组','骨干','志愿者'],build:()=>{
+      {keys:['志愿队伍','队伍建设','人员分工','分组','骨干','志愿者'],html:figTeamHtml(),fallback:()=>{
         const leader=repMetrics.find(m=>m.name.indexOf('服务队')>=0);
         const head=leader&&leader.actual.trim()?'服务队队长（共 '+leader.actual.trim()+' 人）':'志愿服务队队长';
         return [dxPara(head,{bold:true,align:C}),dxGrid([['评估组','训练组','宣教组','随访组']])];}},
-      {keys:['进度安排','实施进度','时间节点','排期','进度计划'],build:()=>[
+      {keys:['进度安排','实施进度','时间节点','排期','进度计划'],html:figGanttHtml(),fallback:()=>[
         dxTable(['阶段','时间区间'],REPORT_STAGES.map(s=>[s.stage,s.period]))]}
     ]},
     {re:/^四、主要成效/, items:[
-      {keys:['指标完成','对照','目标完成','成效指标','完成情况'],build:()=>[
+      {keys:['指标完成','对照','目标完成','成效指标','完成情况'],html:metricsTableHtml(),fallback:()=>[
         dxTable(['成效指标','立项目标','实际完成','佐证/备注'],
           repMetrics.filter(m=>m.name&&m.name.trim()).map(m=>[m.name.trim(),m.target.trim()||'未列明',m.actual.trim()||'（待补充佐证）',m.note.trim()||'—']))]},
-      {keys:['完成率','达标情况','对比'],build:()=>{
+      {keys:['完成率','达标情况','对比'],html:metricBarsHtml(),fallback:()=>{
         const rows=repMetrics.filter(m=>m.name&&m.name.trim()).map(m=>{
           const a=metricNum(m.actual),t=metricNum(m.target);
           const r=(a!=null&&t!=null&&t>0)?Math.round(a/t*100)+'%':'—';
           return [m.name.trim(),m.target.trim()||'—',m.actual.trim()||'—',r];});
         return rows.length?[dxTable(['指标','目标','实际','完成率'],rows)]:[];}},
-      {keys:['服务分类','项目构成','分类统计','服务项目分布'],build:()=>{
+      {keys:['服务分类','项目构成','分类统计','服务项目分布'],html:figServiceStatHtml(),fallback:()=>{
         const items=serviceItems();
         return items.length?[dxTable(['服务分类','数量（人次）'],items.map(i=>[i.name,String(i.value)]))]:[];}},
-      {keys:['经费使用','预算支出','经费预算','开支','资金'],build:()=>{
+      {keys:['经费使用','预算支出','经费预算','开支','资金'],html:figBudgetPieHtml(),fallback:()=>{
         const items=budgetItems();const tot=items.reduce((a,b)=>a+b.value,0);
         return items.length?[dxTable(['预算分项','金额（元）','占比'],items.map(i=>[i.name,String(i.value),tot>0?(i.value/tot*100).toFixed(1)+'%':'—']))]:[];}},
-      {keys:['评价体系','指标维度','考核评价','成效评价'],build:()=>[
+      {keys:['评价体系','指标维度','考核评价','成效评价'],html:figIndicatorSystemHtml(),fallback:()=>[
         dxPara('总目标：项目按期结项、成效达标',{bold:true,align:C}),
         dxGrid([[
           {lines:['组织建设','队伍组建·工作室运行·分工落实']},
@@ -1076,41 +1077,62 @@ function dxFigItems(){
         ]])]}
     ]},
     {re:/^五、成果清单/, items:[
-      {keys:['成果转化','成果运用','推广应用','辐射','教学转化'],build:()=>[
+      {keys:['成果转化','成果运用','推广应用','辐射','教学转化'],html:figOutcomePathHtml(),fallback:()=>[
         dxGrid([['实践成果','典型案例/研究报告','教学转化','校园推广','社会辐射']])]}
     ]}
   ];
 }
-function buildDocxChildren(lines,rep){
+// 离屏把网页图片段截成 PNG；失败返回 null
+function dxFigCapture(htmlStr){
+  return new Promise(resolve=>{
+    if(!window.html2canvas){resolve(null);return;}
+    const host=document.createElement('div');
+    host.style.cssText='position:fixed;left:-10000px;top:0;width:880px;background:#fff;';
+    host.innerHTML=htmlStr;
+    document.body.appendChild(host);
+    const node=host.querySelector('.rep-fig')||host;
+    html2canvas(node,{backgroundColor:'#fff',scale:2,logging:false,useCORS:true})
+      .then(c=>resolve({dataUrl:c.toDataURL('image/png'),w:c.width,h:c.height}))
+      .catch(()=>resolve(null))
+      .finally(()=>{if(host.parentNode)host.parentNode.removeChild(host);});
+  });
+}
+function dxImgRun(pic,maxW){
+  const buf=dataUrlToBuf(pic.dataUrl);
+  const scale=maxW/pic.w;
+  return new docx.ImageRun({data:buf,transformation:{width:Math.round(maxW),height:Math.max(40,Math.round(pic.h*scale))}});
+}
+// 正文穿插规划：与网页 renderReportBody 同构，输出段落/图项序列
+function dxPlan(lines,rep){
   const figMap=rep?dxFigItems():[];
-  let pending=[],inCases=false; const children=[];
-  const flush=()=>{ if(pending.length){ pending.forEach(it=>children.push(...it.build())); pending=[]; } };
+  let pending=[],inCases=false; const plan=[];
+  const flush=()=>{pending.forEach(it=>plan.push({kind:'fig',html:it.html,fallback:it.fallback}));pending=[];};
   const attach=(text)=>{
     const hit=pending.filter(x=>x.keys.some(k=>text.includes(k)));
     if(!hit.length)return;
     hit.forEach(x=>pending.splice(pending.indexOf(x),1));
-    hit.forEach(x=>children.push(...x.build()));
+    hit.forEach(x=>plan.push({kind:'fig',html:x.html,fallback:x.fallback}));
   };
   lines.forEach(l=>{
-    if(/^成果材料/.test(l)){inCases=true;children.push(dxPara('成果材料：教学案例',{bold:true,align:docx.AlignmentType.CENTER}));return;}
+    if(/^成果材料/.test(l)){inCases=true;plan.push({kind:'p',text:'成果材料：教学案例',bold:true,size:24});return;}
     if(inCases){
-      if(/^案例[一二三四五六七八九十]+[:：]/.test(l)){children.push(dxPara(l,{bold:true}));return;}
-      if(/^[一二三四五六七八九十]+、/.test(l)){children.push(dxPara(l,{bold:true}));return;}
-      children.push(dxPara(l)); return;
+      if(/^案例[一二三四五六七八九十]+[:：]/.test(l)){plan.push({kind:'p',text:l,bold:true,size:24});return;}
+      if(/^[一二三四五六七八九十]+、/.test(l)){plan.push({kind:'p',text:l,bold:true,size:24});return;}
+      plan.push({kind:'p',text:l});return;
     }
     if(/^[一二三四五六七八九十]+、/.test(l)){
       flush();
       const m=rep?figMap.find(x=>x.re.test(l)):null;
-      pending=m?m.items.map(x=>({build:x.build,keys:x.keys})):[];
-      children.push(new docx.Paragraph({children:[dxRun(l,{bold:true,size:28})]})); return;
+      pending=m?m.items.map(x=>({html:x.html,fallback:x.fallback,keys:x.keys})):[];
+      plan.push({kind:'p',text:l,bold:true,size:28});return;
     }
     if(/^（[一二三四五六七八九十]+）/.test(l)){
-      children.push(new docx.Paragraph({children:[dxRun(l,{bold:true,size:24})]})); attach(l); return;
+      plan.push({kind:'p',text:l,bold:true,size:24});attach(l);return;
     }
-    children.push(dxPara(l)); attach(l);
+    plan.push({kind:'p',text:l});attach(l);
   });
   flush();
-  return children;
+  return plan;
 }
 async function exportDocx(){
   const btn=event.target; const old=btn.textContent;
@@ -1141,7 +1163,21 @@ async function exportDocx(){
         children.push(dxPara('实践现场照片',{align:docx.AlignmentType.CENTER,size:18}));
       }catch(e){}
     }
-    children.push(...buildDocxChildren(lines,rep));
+    const plan=dxPlan(lines,rep);
+    const C=docx.AlignmentType.CENTER;
+    for(const it of plan){
+      if(it.kind==='fig'){
+        let pic=null;
+        if(it.html && !/<table[\s>]/.test(it.html)){ pic=await dxFigCapture(it.html); }
+        if(pic){
+          children.push(new docx.Paragraph({alignment:C,children:[dxImgRun(pic,430)]}));
+        }else if(it.fallback){
+          children.push(...it.fallback());
+        }
+      }else{
+        children.push(dxPara(it.text,{bold:!!it.bold,size:it.size}));
+      }
+    }
     const doc=new docx.Document({sections:[{children}]});
     const blob=await docx.Packer.toBlob(doc);
     const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
