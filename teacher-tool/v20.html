@@ -4,14 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <title>教师材料智能生成器 - 正式修复版</title>
-<script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js">
-// 强制挂载全局，保证onclick可访问
-Object.assign(window,{startFlow,confirmOutline,exportWord,exportPPT,exportSpeechOutline,loadTpl,loadImgs,copyAll,fetchAiPptSlides,splitCases,buildPptStructure,cleanText});
-</script>
-<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js">
-// 强制挂载全局，保证onclick可访问
-Object.assign(window,{startFlow,confirmOutline,exportWord,exportPPT,exportSpeechOutline,loadTpl,loadImgs,copyAll,fetchAiPptSlides,splitCases,buildPptStructure,cleanText});
-</script>
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
 <style>
 :root{--primary:#1e40af;--success:#16a34a;--danger:#dc2626;--bg:#f1f5f9;--card:#fff;--border:#e2e8f0;--text:#1e293b;--light:#64748b}
 *{margin:0;padding:0;box-sizing:border-box;font-family:"Microsoft YaHei",sans-serif}
@@ -61,23 +55,24 @@ textarea.c{min-height:110px;resize:vertical}
 <div class="panel">
 <div class="tip">重要说明：上传的模板仅用于提取章节结构、案例数量、格式要求，<b>不会使用模板中的任何示例内容</b>；所有正文内容100%来自你提供的工作素材，素材缺失的内容会明确标注请补充，不会编造、不会照搬模板示例。</div>
 <div class="row">
-<div class="g"><label>材料类型</label><select class="c" id="type"><option>青年教师专业实践成果报告</option><option>年度教学工作总结</option><option>运动康复教学案例集</option><option>运动队带队/竞赛总结</option><option>职称评审业绩材料</option></select></div>
-<div class="g"><label>姓名</label><input class="c" id="name" value="陈云"></div>
-<div class="g"><label>学院</label><input class="c" id="college" value="体育学院"></div>
+<div class="g"><label>材料类型</label><select class="c" id="type" onchange="onTypeChange()"><option>青年教师专业实践成果报告</option><option>年度教学工作总结</option><option>运动康复教学案例集</option><option>运动队带队/竞赛总结</option><option>职称评审业绩材料</option><option>党建创新项目结项/验收报告</option></select></div>
+<div class="g"><label id="labName">姓名</label><input class="c" id="name" placeholder="姓名 / 主持人"></div>
+<div class="g"><label id="labCollege">学院</label><input class="c" id="college" placeholder="学院 / 申报单位"></div>
 </div>
 <div class="row">
-<div class="g"><label>成果类型</label><input class="c" id="resultType" value="调研报告+教学案例"></div>
-<div class="g"><label>系（教研室）</label><input class="c" id="dept" value="运动康复教研室"></div>
-<div class="g"><label>完成时间</label><input class="c"id="date" value="2026年8月31日"></div>
+<div class="g"><label id="labResultType">成果类型</label><input class="c" id="resultType" placeholder="如：调研报告+教学案例 / 研究报告"></div>
+<div class="g"><label id="labDept">系（教研室）</label><input class="c" id="dept" placeholder="系 / 教研室 / 项目类别"></div>
+<div class="g"><label id="labDate">完成时间</label><input class="c" id="date" placeholder="如：2026年8月31日 / 研究周期"></div>
 </div>
 <div class="row">
-<div class="g"><label>实践单位</label><input class="c" id="company" value="铄金健身服务有限公司（SUREFIT）"></div>
-<div class="g"><label>案例数量</label><input class="c" id="caseNum" type="number" value="5"></div>
-<div class="g"></div>
+<div class="g"><label id="labCompany">实践单位</label><input class="c" id="company" placeholder="实践单位 / 项目名称"></div>
+<div class="g" id="caseNumWrap"><label>案例数量</label><input class="c" id="caseNum" type="number" value="5"></div>
+<div class="g" id="repCodeWrap" style="display:none"><label>项目编号</label><input class="c" id="repCode" placeholder="以组织部正式编号为准"></div>
 </div>
+<div class="g" id="repMembersWrap" style="display:none"><label>课题组成员及分工</label><textarea class="c" id="repMembers" rows="2" placeholder="成员姓名及分工，如：张三（组长·整体监督）、李四（宣传监督）……"></textarea></div>
 <div class="g"><label style="display:flex;justify-content:space-between;align-items:center"><span>模板文件（可选，仅提取结构）</span><button type="button" class="btn btn-o" style="padding:5px 12px;font-size:12px;margin:0" onclick="document.getElementById('tplF').click()">上传Word/TXT模板</button></label><input type="file" id="tplF" accept=".docx,.txt" hidden onchange="loadTpl(this)"><textarea class="c" id="tpl" placeholder="可粘贴模板结构要求，或上传模板文件；模板里的示例内容不会被写入你的材料"></textarea><div id="tplTip" style="font-size:12px;color:var(--light)"></div></div>
 <div class="g"><label>我的全部工作素材（唯一内容来源）</label><textarea class="c" id="material" style="min-height:180px" placeholder="粘贴你的真实工作内容、实践过程、案例、数据，所有正文只从这里提取"></textarea></div>
-<div class="g"><label>实践照片（自动嵌入报告末尾）</label><div class="upload" onclick="document.getElementById('imgF').click()">点击上传实践照片，可多选</div><input type="file" id="imgF" accept="image/*" multiple hidden onchange="loadImgs(this)"><div class="imgs" id="imgPrev"></div></div>
+<div class="g"><label id="labPhoto">实践照片（自动嵌入报告末尾）</label><div class="upload" onclick="document.getElementById('imgF').click()">点击上传实践照片，可多选</div><input type="file" id="imgF" accept="image/*" multiple hidden onchange="loadImgs(this)"><div class="imgs" id="imgPrev"></div></div>
 <button class="btn btn-p" id="startBtn" onclick="startFlow()">开始生成</button>
 
 <div class="steps" id="steps">
@@ -99,10 +94,13 @@ textarea.c{min-height:110px;resize:vertical}
 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;gap:10px;flex-wrap:wrap"><h3>最终材料</h3><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
 <label style="font-size:13px">汇报时长：<select id="pptDuration" class="c" style="display:inline-block;width:auto;padding:6px"><option value="5">5分钟</option><option value="10" selected>10分钟</option><option value="15">15分钟</option></select></label>
 <button class="btn btn-o" onclick="copyAll()">复制全文</button>
+<button class="btn btn-o" id="btnReview" onclick="reviewFullText(event)">分段校核定稿</button>
+<button class="btn btn-o" id="btnChapters" onclick="toggleChapterPanel()">分章重写</button>
 <button class="btn btn-p" onclick="exportWord(event)">导出Word（含照片）</button>
-<button class="btn btn-o" onclick="exportSpeechOutline(event)">导出演讲提纲</button>
-<button class="btn btn-p" style="background:#0f766e" onclick="exportPPT(event)">生成汇报PPT</button>
+<button class="btn btn-o" id="btnSpeech" onclick="exportSpeechOutline(event)">导出演讲提纲</button>
+<button class="btn btn-p" id="btnPpt" style="background:#0f766e" onclick="exportPPT(event)">生成汇报PPT</button>
 </div></div>
+<div id="chapterPanel" style="display:none;margin-bottom:15px"></div>
 <div class="doc" id="docRender"></div>
 </div>
 </div>
@@ -113,8 +111,55 @@ const $=id=>document.getElementById(id);
 const sList=$('sList'),tpl=$('tpl'),tplTip=$('tplTip'),imgPrev=$('imgPrev'),steps=$('steps'),
 confirmBox=$('confirmBox'),modalMask=$('modalMask'),resultPanel=$('resultPanel'),docRender=$('docRender'),
 type=$('type'),nameInput=$('name'),college=$('college'),dept=$('dept'),resultType=$('resultType'),company=$('company'),dateInput=$('date'),
-caseNum=$('caseNum'),materialEl=$('material'),startBtn=$('startBtn'),outlineEdit=$('outlineEdit');
+caseNum=$('caseNum'),materialEl=$('material'),startBtn=$('startBtn'),outlineEdit=$('outlineEdit'),
+repCode=$('repCode'),repMembers=$('repMembers'),caseNumWrap=$('caseNumWrap'),repCodeWrap=$('repCodeWrap'),repMembersWrap=$('repMembersWrap');
 let imgs=[],parsedMaterial='',finalOutline='',finalText='';
+function appToast(msg,type){
+  var box=document.getElementById('appToast');
+  if(!box){ box=document.createElement('div'); box.id='appToast';
+    box.style.cssText='position:fixed;left:50%;bottom:40px;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:8px;align-items:center';
+    document.body.appendChild(box); }
+  var t=document.createElement('div');
+  var color=type==='error'?'#dc2626':type==='ok'?'#16a34a':'#1e293b';
+  t.style.cssText='background:'+color+';color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.2);max-width:80vw';
+  t.textContent=msg; box.appendChild(t);
+  setTimeout(function(){ t.style.opacity='0'; t.style.transition='opacity .3s'; },2200);
+  setTimeout(function(){ t.remove(); },2600);
+}
+// ===== 结项/验收报告类型分支 =====
+const REPORT_CHAPTERS=['一、项目概况与立项背景','二、研究目标与任务（对照立项书）','三、实施过程与五阶段工作','四、主要成效与数据','五、成果清单与成果运用','六、创新性与特色','七、存在的问题与不足','八、后续研究与推广计划'];
+function isReport(){ return type.value.indexOf('结项')>=0; }
+function onTypeChange(){
+  var rep=isReport();
+  caseNumWrap.style.display=rep?'none':'';
+  repCodeWrap.style.display=rep?'':'none';
+  repMembersWrap.style.display=rep?'':'none';
+  $('labName').textContent=rep?'主持人':'姓名';
+  $('labCollege').textContent=rep?'申报单位':'学院';
+  $('labDept').textContent=rep?'项目类别':'系（教研室）';
+  $('labResultType').textContent=rep?'成果形式':'成果类型';
+  $('labCompany').textContent=rep?'项目名称':'实践单位';
+  $('labDate').textContent=rep?'研究周期':'完成时间';
+  $('btnSpeech').style.display=rep?'none':'';
+  $('btnPpt').style.display=rep?'none':'';
+  $('labPhoto').textContent=rep?'佐证照片（可选，嵌入报告末尾）':'实践照片（自动嵌入报告末尾）';
+  var tip=document.querySelector('.tip');
+  if(tip) tip.innerHTML=rep
+    ? '结项要求：研究报告正文 10000 字以上、重复率不超过 20%；成果须在显著位置注明项目年度字样并附项目编号。事实数据据实填写，AI 不虚构人次、论文、报道与获奖；素材缺失处标注（待补充佐证）。'
+    : '重要说明：上传的模板仅用于提取章节结构、案例数量、格式要求，不会使用模板中的任何示例内容；所有正文内容 100% 来自你提供的工作素材，素材缺失的内容会明确标注请补充。';
+}
+function initTypeFromUrl(){
+  var q=new URLSearchParams(location.search).get('type')||'';
+  if(q){
+    var core=q.replace(/报告|材料|总结|申报书|大纲/g,'').trim();
+    for(var i=0;i<type.options.length;i++){
+      var t=type.options[i].text;
+      if(t.indexOf(q)>=0 || (core && t.indexOf(core)>=0)){ type.selectedIndex=i; break; }
+    }
+  }
+  onTypeChange();
+}
+initTypeFromUrl();
 async function checkS(){try{let r=await fetch(API+'/api/model-status'),d=await r.json();sList.innerHTML=d.data.map(m=>`<div class="status-item"><span class="dot ${m.available?'g':'r'}"></span>${m.name}</div>`).join('')}catch{}}checkS();setInterval(checkS,60000);
 function setS(n,c){document.getElementById('s'+n).classList.add(c)}
 async function callRefine(action,payload){let r=await fetch(API+'/api/teacher/refine',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,payload})}),d=await r.json();if(d.code!==0)throw new Error(d.msg);return d.data}
@@ -194,7 +239,12 @@ function extractTemplateKeywords(tplText){
 
 async function startFlow(){
  startBtn.disabled=true;steps.style.display='block';
- let info=`姓名：${nameInput.value}\n学院：${college.value}\n系（教研室）：${dept.value}\n成果类型：${resultType.value}\n实践单位：${company.value}\n时间：${dateInput.value}\n材料类型：${type.value}`;
+ let info;
+ if(isReport()){
+  info=`项目名称：${company.value}\n项目编号：${repCode.value}\n主持人：${nameInput.value}\n申报单位：${college.value}\n项目类别：${dept.value}\n研究周期：${dateInput.value}\n课题组成员及分工：${repMembers.value}\n成果形式：${resultType.value}\n材料类型：${type.value}`;
+ }else{
+  info=`姓名：${nameInput.value}\n学院：${college.value}\n系（教研室）：${dept.value}\n成果类型：${resultType.value}\n实践单位：${company.value}\n时间：${dateInput.value}\n材料类型：${type.value}`;
+ }
  let fullMaterial=info+'\n\n工作素材：\n'+materialEl.value;
  let rawTpl=tpl.value;
  let tplKeywords=extractTemplateKeywords(rawTpl);
@@ -206,17 +256,23 @@ async function startFlow(){
  let strictTpl='【以下是需要对齐的章节结构框架，仅用于参考层级和数量，不是内容来源；禁止使用框架外的任何模板示例文字】\n'+pureStructure;
  let d1=await callRefine('parse_material',{material:fullMaterial,template:strictTpl});
  parsedMaterial=d1.merged;setS(1,'done');setS(2,'act');
- let d2=await callRefine('gen_outlines',{parsedMaterial,template:strictTpl,caseCount:caseNum.value});
- let rawOutline=d2.finalOutline;
- let simpPrompt=`把下面的写作大纲简化为确认版：只按顺序列出章节标题、案例标题并标明案例数量，每章最多附1句内容方向；删除所有计划字数、写作要点、表格位置、图片位置、模板示例内容；封面目录照片不要列入。只输出简洁大纲。
-大纲：${rawOutline}`;
+ let rawOutline;
+ if(isReport()){
+  rawOutline=REPORT_CHAPTERS.join('\n');
+ }else{
+  let d2=await callRefine('gen_outlines',{parsedMaterial,template:strictTpl,caseCount:caseNum.value});
+  rawOutline=d2.finalOutline;
+ }
+ let simpPrompt=isReport()
+  ? `按下面八章顺序，每章最多附 1 句内容方向；删除计划字数、写作要点、表格图片位置、模板示例内容；封面目录照片不要列入。只输出简洁大纲。\n大纲：${rawOutline}`
+  : `把下面的写作大纲简化为确认版：只按顺序列出章节标题、案例标题并标明案例数量，每章最多附1句内容方向；删除所有计划字数、写作要点、表格位置、图片位置、模板示例内容；封面目录照片不要列入。只输出简洁大纲。\n大纲：${rawOutline}`;
  let rSimp=await fetch(API+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:[{role:'user',content:simpPrompt}]})});
  let dSimp=await rSimp.json();
  finalOutline=dSimp.choices?.[0]?.message?.content?.trim()||rawOutline;
  outlineEdit.value=finalOutline;
  // 保持步骤2激活，强制弹窗确认，流程终止，不进入后续步骤
  modalMask.style.display='block';confirmBox.style.display='block';
- }catch(e){alert('生成大纲失败：'+e.message);setS(1,'done');startBtn.disabled=false}
+ }catch(e){appToast('生成大纲失败：'+e.message,'error');setS(1,'done');startBtn.disabled=false}
 }
 
 async function confirmOutline(){
@@ -225,25 +281,40 @@ async function confirmOutline(){
  modalMask.style.display='none';confirmBox.style.display='none';
  setS(2,'done');setS(3,'act');
  try{
- // 第一步：只生成调研报告（企业概况~实践心得）
- let reportPrompt=`请严格按确认大纲，只撰写“专业实践调研报告”部分（从一、企业概况到六、实践心得），不要写“成果材料/教学案例”，不要写封面、目录、照片。规则：
+ if(isReport()){
+  // 结项/验收报告：按八章骨架一次成稿，不生成教学案例
+  let repPrompt=`你是高校党建创新项目结项/验收报告撰写专家，熟悉高校党建“一融双高”、立德树人、党建与专业深度融合的话语体系。请严格按确认大纲撰写结项/验收报告正文，章节顺序固定为：
+${REPORT_CHAPTERS.map((c,i)=>i+1+'. '+c).join('\n')}
+规则：
+1. 事实100%来自真实素材，素材未提供的服务人次、论文、报道、获奖、荣誉、宣传语一律不得编造，缺失处写“（待补充佐证）”；
+2. 内容紧扣本项目实际、详实具体，避免空泛套话；结合运动康复/校园健康专业知识把工作流程、举措、成效写具体；
+3. 对照立项书目标与任务逐项说明完成情况；按准备期、启动期、实施期、深化期、总结推广期梳理实施过程；
+4. 不插入图片表格，不出现“此处插入”类占位；不用#、*、-等markdown符号，输出纯文本；
+5. 正文目标 10000 字以上，各章均衡展开。
+项目信息与真实素材：${parsedMaterial}
+确认大纲：${finalOutline}`;
+  let dR=await callRefine('write_part',{partPrompt:repPrompt,partType:'detail',maxTokens:8000});
+  finalText=cleanText(dR.result);
+ }else{
+  // 第一步：只生成调研报告（企业概况~实践心得）
+  let reportPrompt=`请严格按确认大纲，只撰写“专业实践调研报告”部分（从一、企业概况到六、实践心得），不要写“成果材料/教学案例”，不要写封面、目录、照片。规则：
 1. 事实100%来自真实素材，单位未提供的背景、规模、行业地位、荣誉、宣传语不要写；
 2. 素材为梗概时，结合运动康复专业知识扩充完整工作流程、评估、干预、宣教等专业细节，内容详实；
 3. 不插入图片表格，不出现“此处插入”类占位文字；不用#、*、-等markdown符号，输出纯文本。
 大纲（只写调研报告部分）：${finalOutline}
 真实素材：${parsedMaterial}`;
- let dR=await callRefine('write_part',{partPrompt:reportPrompt,partType:'detail',maxTokens:8000});
- let report=cleanText(dR.result);
- // 第二步：从确认大纲提取案例标题，逐个独立生成
- const caseLines=finalOutline.split('\n').map(x=>x.trim()).filter(l=>/^案例[一二三四五六七八九十]+[:：、]/.test(l));
- const wantN=parseInt(caseNum.value)||5;
- const caseTitles=caseLines.slice(0,wantN);
- const cnNums=['一','二','三','四','五','六','七','八','九','十'];
- let casesText='';
- for(let ci=0;ci<caseTitles.length;ci++){
-  let title=caseTitles[ci].replace(/^案例[一二三四五六七八九十]+[:：、]\s*/,'').replace(/（.*?）/g,'').trim();
-  let num=cnNums[ci];
-  let casePrompt=`你是高校运动康复专业教师，同时具有商业健身房运动康复师实践经验。请根据真实实践素材，撰写第${ci+1}个教学案例，案例主题：${title}。
+  let dR=await callRefine('write_part',{partPrompt:reportPrompt,partType:'detail',maxTokens:8000});
+  let report=cleanText(dR.result);
+  // 第二步：从确认大纲提取案例标题，逐个独立生成
+  const caseLines=finalOutline.split('\n').map(x=>x.trim()).filter(l=>/^案例[一二三四五六七八九十]+[:：、]/.test(l));
+  const wantN=parseInt(caseNum.value)||5;
+  const caseTitles=caseLines.slice(0,wantN);
+  const cnNums=['一','二','三','四','五','六','七','八','九','十'];
+  let casesText='';
+  for(let ci=0;ci<caseTitles.length;ci++){
+   let title=caseTitles[ci].replace(/^案例[一二三四五六七八九十]+[:：、]\s*/,'').replace(/（.*?）/g,'').trim();
+   let num=cnNums[ci];
+   let casePrompt=`你是高校运动康复专业教师，同时具有商业健身房运动康复师实践经验。请根据真实实践素材，撰写第${ci+1}个教学案例，案例主题：${title}。
 硬性要求：
 1. 场景必须是商业健身房，对象是健身会员，属于非病理性功能障碍、慢性劳损、体态不良或运动损伤后非手术康复；禁止写术后、手术、骨折、医院临床病例；
 2. 第一行必须是“案例${num}：${title}”，然后依次写六部分：一、案例背景；二、康复评估；三、康复方案；四、教学观察；五、效果评价；六、教学转化；
@@ -251,10 +322,11 @@ async function confirmOutline(){
 4. 真实素材中的工作量、设备技术（手法松解、关节松动、筋膜刀、冲击波、瑞士球、弹力带、悬吊训练）可使用；
 5. 纯文本输出，禁止#、*、-等markdown符号，不插入图片表格，不出现占位，完整写完六部分。
 真实素材：${parsedMaterial}`;
-  let dC=await callRefine('write_part',{partPrompt:casePrompt,partType:'case',maxTokens:3500});
-  casesText+='\n'+cleanText(dC.result).trim()+'\n';
+   let dC=await callRefine('write_part',{partPrompt:casePrompt,partType:'case',maxTokens:3500});
+   casesText+='\n'+cleanText(dC.result).trim()+'\n';
+  }
+  finalText=report.trim()+'\n\n成果材料：教学案例\n'+casesText.trim();
  }
- finalText=report.trim()+'\n\n成果材料：教学案例\n'+casesText.trim();
  // 泄露校验：如果出现模板专属公司/机构名，自动重写一次
  const leaked=(window._tplKeywords||[]).filter(k=>finalText.includes(k));
  if(leaked.length>0){
@@ -270,7 +342,7 @@ async function confirmOutline(){
  renderDoc();setS(4,'done');resultPanel.style.display='block';resultPanel.scrollIntoView({behavior:'smooth'});
  }catch(e){
   // 写作失败停留在步骤3，不进入第四步，保留大纲可重试
-  alert('写作失败（未进入第四步）：'+e.message+'，请重新点击开始或稍后重试，大纲已保留');
+  appToast('写作失败（未进入第四步）：'+e.message+'，大纲已保留，可重新开始','error');
  }
  startBtn.disabled=false;
 }
@@ -311,37 +383,135 @@ function extractTocFromBody(body){
  return out;
 }
 async function ensureComplete(){
- const need=parseInt(caseNum.value);
  const numCN=['一','二','三','四','五','六','七','八','九','十'];
  let missing=[];
- for(let i=1;i<=need;i++)if(!finalText.includes('案例'+numCN[i-1]))missing.push(i);
+ if(!isReport()){
+  const need=parseInt(caseNum.value);
+  for(let i=1;i<=need;i++)if(!finalText.includes('案例'+numCN[i-1]))missing.push(i);
+ }
  const tail=finalText.slice(-300);
- const ended=/(总结|反思|收获|结语|展望|成效)/.test(tail)&&tail.trim().length>100;
+ const ended=/(总结|反思|收获|结语|展望|成效|推广|后续)/.test(tail)&&tail.trim().length>100;
  if(missing.length===0&&ended)return;
- let contPrompt=`继续完成材料：
-${missing.length?'补写缺失案例：'+missing.map(x=>'案例'+numCN[x-1]).join('、')+'，结构与已有案例一致；':'从断点继续，补完剩余内容，最后写出完整实践总结与反思；'}
-禁止重复已有内容，直接输出续写正文，不要封面目录照片，不要图表占位，纯文本。
-已有正文末尾：${finalText.slice(-2500)}
-真实素材：${parsedMaterial}`;
+ let contPrompt=isReport()
+  ? `继续完成结项/验收报告：从断点续写，补完剩余章节，最后写出后续研究与推广计划；禁止重复已有内容，直接输出续写正文，不要封面目录照片，不要图表占位，纯文本。\n已有正文末尾：${finalText.slice(-2500)}\n真实素材：${parsedMaterial}`
+  : `继续完成材料：\n${missing.length?'补写缺失案例：'+missing.map(x=>'案例'+numCN[x-1]).join('、')+'，结构与已有案例一致；':'从断点继续，补完剩余内容，最后写出完整实践总结与反思；'}\n禁止重复已有内容，直接输出续写正文，不要封面目录照片，不要图表占位，纯文本。\n已有正文末尾：${finalText.slice(-2500)}\n真实素材：${parsedMaterial}`;
  let d=await callRefine('write_part',{partPrompt:contPrompt,partType:'detail',maxTokens:7000});
  finalText=finalText.trim()+'\n'+d.result.trim();
+}
+
+// ===== 分章重写 / 分段校核（二期增强） =====
+let chaptersState=[];
+function splitChapters(text){
+  const lines=String(text||'').split('\n');
+  const out=[];let cur=null;
+  const headRe=/^[一二三四五六七八九十]+、|^案例[一二三四五六七八九十]+[:：]/;
+  for(const l of lines){
+    const t=l.trim();
+    if(/^成果材料/.test(t)){ continue; }
+    if(headRe.test(t)){ if(cur)out.push(cur); cur={title:t,body:[]}; }
+    else if(cur){ cur.body.push(l); }
+  }
+  if(cur)out.push(cur);
+  out.forEach(c=>c.body=c.body.join('\n').trim());
+  return out;
+}
+function reassemble(){
+  finalText=chaptersState.map(c=>c.title+'\n'+c.body).join('\n\n');
+}
+function renderChapterPanel(){
+  const panel=$('chapterPanel');
+  if(!finalText){panel.style.display='none';chaptersState=[];return;}
+  chaptersState=splitChapters(finalText);
+  if(!chaptersState.length){panel.style.display='none';return;}
+  panel.style.display='block';
+  panel.innerHTML='<div style="font-weight:600;margin-bottom:8px;font-size:14px">分章重写（仅重写所选章节，其余章节保持不变）</div>'+
+   chaptersState.map((c,i)=>'<div style="border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:8px;background:#f8fafc">'
+    +'<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">'
+    +'<span style="font-weight:600;font-size:13px">'+c.title+'</span>'
+    +'<span style="font-size:12px;color:var(--light)">'+c.body.length+' 字</span>'
+    +'<button class="btn btn-o" style="padding:5px 12px;font-size:12px" onclick="rewriteChapter('+i+',event)">重写本章</button>'
+    +'</div></div>').join('');
+}
+function toggleChapterPanel(){
+  const panel=$('chapterPanel');
+  const show=panel.style.display!=='block';
+  if(show)renderChapterPanel(); else panel.style.display='none';
+}
+async function rewriteChapter(idx,ev){
+  const ch=chaptersState[idx];if(!ch){appToast('章节不存在','error');return;}
+  const btn=ev&&ev.target;if(btn){btn.disabled=true;}
+  try{
+    appToast('正在重写：'+ch.title);
+    const prompt=`请根据真实素材重写以下章节，仅重写本章，不要改动其他章节；保留本章标题：${ch.title}。要求：事实100%来自素材，不虚构人次、论文、报道、获奖，缺失处标注（待补充佐证）；内容详实具体；纯文本，不用#、*、-等markdown符号，不插图表，不要复述本章标题。
+本章现有正文：
+${ch.body}
+真实素材：${parsedMaterial}`;
+    const d=await callRefine('write_part',{partPrompt:prompt,partType:'detail',maxTokens:4000});
+    let nb=cleanText(d.result);
+    nb=nb.replace(/^[一二三四五六七八九十]+、[^\n]*\n?/,'').trim();
+    ch.body=nb;
+    reassemble();renderDoc();renderChapterPanel();
+    appToast('本章已重写','ok');
+  }catch(e){appToast('重写失败：'+e.message,'error');}
+  if(btn){btn.disabled=false;}
+}
+async function reviewFullText(ev){
+  if(!finalText){appToast('暂无正文可校核','error');return;}
+  const btn=ev&&ev.target;if(btn){btn.disabled=true;}
+  try{
+    appToast('正在分段校核定稿，请勿关闭页面...');
+    const W=2800;const chunks=[];let cur='';
+    finalText.split('\n').forEach(l=>{
+      if(cur.length>W&&cur){chunks.push(cur.trim());cur='';}
+      cur+=l+'\n';
+    });
+    if(cur.trim())chunks.push(cur.trim());
+    const revised=[];
+    for(let i=0;i<chunks.length;i++){
+      const prompt=`请校核并修订下面这段正文：修正残缺、不通顺或重复的句子，删除模板残留与空话套话，统一术语与表述；不得新增素材中没有的事实、人次、论文、报道、获奖；保持原有章节标题与顺序；纯文本输出，不插图表，不用markdown符号。
+真实素材：${parsedMaterial}
+待校核段落：
+${chunks[i]}`;
+      const d=await callRefine('write_part',{partPrompt:prompt,partType:'detail',maxTokens:Math.min(6000,chunks[i].length+1500)});
+      revised.push(cleanText(d.result));
+    }
+    finalText=revised.join('\n\n');
+    renderDoc();renderChapterPanel();
+    appToast('分段校核完成','ok');
+  }catch(e){appToast('校核失败：'+e.message,'error');}
+  if(btn){btn.disabled=false;}
 }
 
 function renderDoc(){
  let cleanContent=stripPlaceholders(cleanText(finalText));
  const tocItems=extractTocFromBody(cleanContent);
  const toc=tocItems.map(x=>`<p style="padding-left:${x.level===2?40:20}px">${x.t}</p>`).join('');
- const defaultCaps=['为学员进行下肢功能评估，检查关节活动度与损伤情况','指导学员进行垫上康复训练，纠正训练动作','在实践场地与学员沟通训练方案，了解恢复情况','指导学员进行康复力量训练，强化薄弱肌群'];
- const useImgs=imgs.slice(0,4);
- let photoHtml=useImgs.map((x,i)=>{
-  let cap=x.caption||defaultCaps[i%defaultCaps.length];
-  return `<div class="photo-item"><img src="${x.url}"><p>图${i+1} ${cap}</p></div>`
- }).join('');
- if(useImgs.length<4)photoHtml+=`<p style="text-indent:0;color:#b91c1c">（还需上传${4-useImgs.length}张，共需4张）</p>`;
+ const rep=isReport();
+ let coverHtml, photoBlock='';
+ if(rep){
+  coverHtml=`<div class="cover"><h1>党建创新项目<br>结项/验收报告</h1>
+   <p>项目名称：${company.value}</p><p>项目编号：${repCode.value||'（待核对正式编号）'}</p>
+   <p>主持人：${nameInput.value}</p><p>申报单位：${college.value}</p>
+   <p>项目类别：${dept.value}</p><p>研究周期：${dateInput.value}</p>
+   <p>成果形式：${resultType.value}</p>${repMembers.value?`<p>课题组成员：${repMembers.value}</p>`:''}</div>`;
+  if(imgs.length){
+   photoBlock='<h2>实践照片</h2><div class="photo-grid">'+imgs.slice(0,4).map((x,i)=>`<div class="photo-item"><img src="${x.url}"><p>图${i+1} ${x.caption||'实践现场'}</p></div>`).join('')+'</div>';
+  }
+ }else{
+  const defaultCaps=['为学员进行下肢功能评估，检查关节活动度与损伤情况','指导学员进行垫上康复训练，纠正训练动作','在实践场地与学员沟通训练方案，了解恢复情况','指导学员进行康复力量训练，强化薄弱肌群'];
+  const useImgs=imgs.slice(0,4);
+  let photoHtml=useImgs.map((x,i)=>{
+   let cap=x.caption||defaultCaps[i%defaultCaps.length];
+   return `<div class="photo-item"><img src="${x.url}"><p>图${i+1} ${cap}</p></div>`
+  }).join('');
+  if(useImgs.length<4)photoHtml+=`<p style="text-indent:0;color:#b91c1c">（还需上传${4-useImgs.length}张，共需4张）</p>`;
+  coverHtml=`<div class="cover"><h1>青年教师专业实践<br>成果材料</h1><p>成果类型：${resultType.value}</p><p>学院：${college.value}</p><p>系（教研室）：${dept.value}</p><p>实践单位：${company.value}</p><p>姓名：${nameInput.value}</p><p>完成时间：${dateInput.value}</p></div>`;
+  photoBlock='<h2>实践照片</h2><div class="photo-grid">'+photoHtml+'</div>';
+ }
  document.getElementById('docRender').innerHTML=`
- <div class="cover"><h1>青年教师专业实践<br>成果材料</h1><p>成果类型：${resultType.value}</p><p>学院：${college.value}</p><p>系（教研室）：${dept.value}</p><p>实践单位：${company.value}</p><p>姓名：${nameInput.value}</p><p>完成时间：${dateInput.value}</p></div>
+ ${coverHtml}
  <h2>目录</h2><div class="toc">${toc||'<p>（请先生成正文）</p>'}</div>
- <h2>实践照片</h2><div class="photo-grid">${photoHtml}</div>
+ ${photoBlock}
  ${(function(){
    const lines=cleanContent.split('\n').map(x=>x.trim()).filter(Boolean);
    let inCases=false;
@@ -357,8 +527,9 @@ function renderDoc(){
     return `<p>${l}</p>`;
    }).join('');
  })()}`;
+ renderChapterPanel();
 }
-function copyAll(){navigator.clipboard.writeText(finalText);alert('已复制正文')}
+function copyAll(){if(!finalText){appToast('暂无正文可复制','error');return;}navigator.clipboard.writeText(finalText).then(()=>appToast('已复制正文','ok')).catch(()=>appToast('复制失败，请手动选择复制','error'))}
 async function exportWord(){
  const btn=event.target;
  const oldText=btn.textContent;
@@ -367,21 +538,28 @@ async function exportWord(){
  let cleanContent=stripPlaceholders(cleanText(finalText));
  const tocItems=extractTocFromBody(cleanContent);
  const tocWord=tocItems.map(x=>'<p class="toc" style="padding-left:'+(x.level===2?40:20)+'px">'+x.t+'</p>').join('');
- let photoHtml='';
+ const rep=isReport();
+ let photoHtml='', photoTitle='';
  const defaultCaps=['为学员进行下肢功能评估，检查关节活动度与损伤情况','指导学员进行垫上康复训练，纠正训练动作','在实践场地与学员沟通训练方案，了解恢复情况','指导学员进行康复力量训练，强化薄弱肌群'];
  const exportImgs=imgs.slice(0,4);
- for(let i=0;i<exportImgs.length;i++){
-  let x=exportImgs[i];
-  let cap=x.caption||defaultCaps[i%defaultCaps.length];
-  try{
-   const d=await imgToDataUrl(x);
-   photoHtml+=`<p style="text-align:center;text-indent:0"><img src="${d}" width="400"></p><p style="text-align:center;text-indent:0;font-size:12pt">图${i+1} ${cap}</p>`;
-  }catch(e){photoHtml+=`<p style="text-align:center;text-indent:0">图${i+1} ${cap}（图片导出失败，可重新上传）</p>`}
+ if(exportImgs.length){
+  photoTitle='<h2>实践照片</h2>';
+  for(let i=0;i<exportImgs.length;i++){
+   let x=exportImgs[i];
+   let cap=x.caption||defaultCaps[i%defaultCaps.length];
+   try{
+    const d=await imgToDataUrl(x);
+    photoHtml+=`<p style="text-align:center;text-indent:0"><img src="${d}" width="400"></p><p style="text-align:center;text-indent:0;font-size:12pt">图${i+1} ${cap}</p>`;
+   }catch(e){photoHtml+=`<p style="text-align:center;text-indent:0">图${i+1} ${cap}（图片导出失败，可重新上传）</p>`}
+  }
  }
+ const coverWord=rep
+  ? `<div class="cover"><h1>党建创新项目<br>结项/验收报告</h1><p>项目名称：${company.value}</p><p>项目编号：${repCode.value||'（待核对正式编号）'}</p><p>主持人：${nameInput.value}</p><p>申报单位：${college.value}</p><p>项目类别：${dept.value}</p><p>研究周期：${dateInput.value}</p><p>成果形式：${resultType.value}</p>${repMembers.value?`<p>课题组成员：${repMembers.value}</p>`:''}</div>`
+  : `<div class="cover"><h1>青年教师专业实践<br>成果材料</h1><p>成果类型：${resultType.value}</p><p>学院：${college.value}</p><p>系（教研室）：${dept.value}</p><p>实践单位：${company.value}</p><p>姓名：${nameInput.value}</p><p>完成时间：${dateInput.value}</p></div>`;
  let html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>body{font-family:宋体;line-height:2;font-size:14pt;padding:50px}h1{text-align:center;font-size:22pt}h2{font-size:16pt;border-bottom:1px solid #000;padding-bottom:5px}p{text-indent:2em;margin:8px 0}.cover p{text-indent:0;text-align:center}.toc p{text-indent:0}</style></head><body>
- <div class="cover"><h1>青年教师专业实践<br>成果材料</h1><p>成果类型：${resultType.value}</p><p>学院：${college.value}</p><p>系（教研室）：${dept.value}</p><p>实践单位：${company.value}</p><p>姓名：${nameInput.value}</p><p>完成时间：${dateInput.value}</p></div>
+ ${coverWord}
  <h2>目录</h2>${tocWord}
- <h2>实践照片</h2>${photoHtml}
+ ${photoTitle}${photoHtml}
  ${(function(){
    const lines=cleanContent.split('\n').map(x=>x.trim()).filter(Boolean);
    let inCases=false;
@@ -399,7 +577,7 @@ async function exportWord(){
  })()}
  </body></html>`;
  let blob=new Blob(['\ufeff',html],{type:'application/msword'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nameInput.value+'_'+type.value+'.doc';document.body.appendChild(a);a.click();a.remove();
- }catch(e){alert('导出失败：'+e.message)}
+ }catch(e){appToast('导出失败：'+e.message,'error')}
  btn.disabled=false;btn.textContent=oldText;
 }
 // ===================== 增量：配套汇报PPT与演讲提纲 =====================
@@ -434,7 +612,7 @@ function buildPptStructure(){
  );
  // 5分钟精简，只保留前2个案例
  if(mins===5){
-  slides=slides.filter(s=>!s.layout==='case'||parseInt(s.title.match(/\d+/)[0])<=2);
+  slides=slides.filter(s=>s.layout!=='case'||parseInt((s.title.match(/\d+/)||['0'])[0])<=2);
  }
  // 固定移除末尾旧thanks，补标准致谢
   slides=slides.filter(x=>x.layout!=='thanks');
@@ -491,7 +669,7 @@ async function fetchAiPptSlides(){
  const caseBlocks=caseSection.split(/(?=案例[一二三四五六七八九十]+[:：])/).map(x=>x.trim()).filter(x=>/^案例[一二三四五六七八九十]+[:：]/.test(x)).slice(0,parseInt(caseNum.value));
  // A1：封面、目录、概况过渡、企业概况、业务岗位
  const pA1=`生成汇报PPT开头页面JSON，顺序：
-cover（title“青年教师专业实践成果汇报”，subtitle“陈云 | 体育学院 | 2026年8月31日”）；
+cover（title“${type.value}汇报”，subtitle“${nameInput.value} | ${college.value} | ${dateInput.value}”）；
 toc（title“汇报目录”，points 8项：实践概况、实践剪影、实践内容、康复流程、教学案例、实践收获、问题建议、实践心得）；
 transition（title“第一部分 实践概况”，points填一句导引）；
 content（title“企业概况”，points 5个：单位性质、地理位置、创办团队、核心理念、业务板块）；
@@ -746,7 +924,7 @@ async function exportPPT(e){
  window._lastPptx=pptx;
  await pptx.writeFile({fileName:nameInput.value+'_汇报PPT.pptx'});
  L('writeFile完成');
- }catch(err){alert('PPT生成失败：'+err.message)}
+ }catch(err){appToast('PPT生成失败：'+err.message,'error')}
  btn.disabled=false;btn.textContent=old;
 }
 async function exportSpeechOutline(e){
@@ -757,12 +935,12 @@ async function exportSpeechOutline(e){
  let html=`<html><head><meta charset="utf-8"><style>body{font-family:宋体;padding:50px;line-height:2;font-size:14pt}h1{text-align:center}h3{margin-top:25px}</style></head><body><h1>${type.value}汇报演讲提纲</h1><p style="text-indent:0">汇报人：${nameInput.value} | 时长：${$('pptDuration').value}分钟</p>`+
  content.split('\n').filter(l=>l.trim()).map(l=>`<p style="text-indent:0">${l}</p>`).join('')+`</body></html>`;
  let blob=new Blob(['\ufeff',html],{type:'application/msword'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nameInput.value+'_演讲提纲.doc';a.click();
- }catch(err){alert('提纲导出失败：'+err.message)}
+ }catch(err){appToast('提纲导出失败：'+err.message,'error')}
  btn.disabled=false;btn.textContent=old;
 }
 
 // 强制挂载全局，保证onclick可访问
-Object.assign(window,{startFlow,confirmOutline,exportWord,exportPPT,exportSpeechOutline,loadTpl,loadImgs,copyAll,fetchAiPptSlides,splitCases,buildPptStructure,cleanText});
+Object.assign(window,{startFlow,confirmOutline,exportWord,exportPPT,exportSpeechOutline,loadTpl,loadImgs,copyAll,fetchAiPptSlides,splitCases,buildPptStructure,cleanText,reviewFullText,rewriteChapter,toggleChapterPanel,splitChapters});
 </script>
 </body>
 </html>
