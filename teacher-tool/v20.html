@@ -54,6 +54,38 @@ textarea.c{min-height:110px;resize:vertical}
 .metric-bar-fill{height:100%;background:linear-gradient(90deg,#1e40af,#0f766e);border-radius:6px}
 .metric-bar-val{font-size:12px;color:var(--light);text-indent:0}
 .metric-row-add{margin-top:8px}
+/* ===== 结项报告图（框架/流程/树/路线/甘特/饼图/双轮） ===== */
+.rep-fig{border:1px solid var(--border);border-radius:10px;padding:16px 18px;margin:16px 0;background:#fff}
+.rep-fig-title{font-size:14px;font-weight:600;margin-bottom:12px;color:var(--text);text-align:center}
+.fig-layer{display:flex;justify-content:center;gap:12px;flex-wrap:wrap;margin:10px 0}
+.fig-box{border:1px solid #c7d2fe;background:#eef2ff;border-radius:8px;padding:9px 13px;font-size:13px;text-align:center;line-height:1.5}
+.fig-box.dark{background:#1e3a8a;color:#fff;border-color:#1e3a8a}
+.fig-box.teal{background:#f0fdfa;border-color:#99f6e4}
+.fig-down{text-align:center;color:var(--primary);font-size:16px;line-height:1;margin:2px 0}
+.fig-flow{display:flex;align-items:center;flex-wrap:wrap;justify-content:center}
+.fig-arrow{display:flex;align-items:center;justify-content:center;padding:0 8px;color:var(--primary);font-size:16px;font-weight:700}
+.fig-tree{display:flex;flex-direction:column;align-items:center}
+.fig-tree .children{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:10px}
+.fig-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.fig-card{border:1px solid var(--border);border-radius:8px;padding:12px;text-align:center;background:#f8fafc}
+.fig-card h5{font-size:13px;margin-bottom:6px}
+.fig-card p{font-size:12px;color:var(--light);text-indent:0}
+.fig-road{display:flex;align-items:flex-start;flex-wrap:wrap}
+.fig-road .node{flex:1;min-width:110px;text-align:center}
+.fig-road .node .dot{width:14px;height:14px;border-radius:50%;background:var(--primary);margin:0 auto 8px}
+.fig-road .node .nm{font-size:13px;font-weight:600}
+.fig-road .node .pd{font-size:11px;color:var(--light);margin-top:3px}
+.fig-gantt{margin:10px 0}
+.fig-gantt .g-row{display:grid;grid-template-columns:110px 1fr;gap:10px;align-items:center;margin:8px 0}
+.fig-gantt .g-track{background:#f1f5f9;border-radius:6px;height:20px;position:relative}
+.fig-gantt .g-bar{position:absolute;top:2px;bottom:2px;border-radius:5px;background:linear-gradient(90deg,#1e40af,#0f766e)}
+.fig-gantt .g-axis{display:grid;grid-template-columns:110px 1fr;gap:10px;font-size:11px;color:var(--light)}
+.fig-pie-wrap{display:flex;gap:20px;align-items:center;flex-wrap:wrap;justify-content:center}
+.fig-pie-legend{font-size:12px;line-height:1.9}
+.fig-pie-legend .li{display:flex;align-items:center;gap:7px}
+.fig-pie-legend .sw{width:11px;height:11px;border-radius:3px;display:inline-block}
+.fig-dual{display:grid;grid-template-columns:1fr 56px 1fr;align-items:center}
+.fig-dual .mid{text-align:center;color:var(--primary);font-weight:700;line-height:1.5}
 .load{display:inline-block;width:14px;height:14px;border:2px solid #fff;border-top-color:transparent;border-radius:50%;animation:sp 1s linear infinite;margin-right:6px}@keyframes sp{to{transform:rotate(360deg)}}
 </style>
 </head>
@@ -86,6 +118,16 @@ textarea.c{min-height:110px;resize:vertical}
 <label>成效指标台账（据实填写“实际完成”；未取得佐证的留空，报告中标注待补充，AI 不在台账之外另造数字）</label>
 <div id="repMetricTable"></div>
 <button type="button" class="btn btn-o metric-row-add" onclick="addMetricRow()">+ 添加指标行</button>
+</div>
+<div class="g" id="repBudgetWrap" style="display:none">
+<label>经费预算分项（单位：元，默认骨架可据实修改；用于预算饼图）</label>
+<div id="repBudgetTable"></div>
+<button type="button" class="btn btn-o metric-row-add" onclick="addBudgetRow()">+ 添加预算项</button>
+</div>
+<div class="g" id="repServiceWrap" style="display:none">
+<label>服务项目分类（单位：人次，默认骨架可据实修改；用于分类统计图）</label>
+<div id="repServiceTable"></div>
+<button type="button" class="btn btn-o metric-row-add" onclick="addServiceRow()">+ 添加分类项</button>
 </div>
 <div class="g"><label style="display:flex;justify-content:space-between;align-items:center"><span>模板文件（可选，仅提取结构）</span><button type="button" class="btn btn-o" style="padding:5px 12px;font-size:12px;margin:0" onclick="document.getElementById('tplF').click()">上传Word/TXT模板</button></label><input type="file" id="tplF" accept=".docx,.txt" hidden onchange="loadTpl(this)"><textarea class="c" id="tpl" placeholder="可粘贴模板结构要求，或上传模板文件；模板里的示例内容不会被写入你的材料"></textarea><div id="tplTip" style="font-size:12px;color:var(--light)"></div></div>
 <div class="g">
@@ -138,7 +180,7 @@ const sList=$('sList'),tpl=$('tpl'),tplTip=$('tplTip'),imgPrev=$('imgPrev'),step
 confirmBox=$('confirmBox'),modalMask=$('modalMask'),resultPanel=$('resultPanel'),docRender=$('docRender'),
 type=$('type'),nameInput=$('name'),college=$('college'),dept=$('dept'),resultType=$('resultType'),company=$('company'),dateInput=$('date'),
 caseNum=$('caseNum'),materialEl=$('material'),startBtn=$('startBtn'),outlineEdit=$('outlineEdit'),
-repCode=$('repCode'),repMembers=$('repMembers'),caseNumWrap=$('caseNumWrap'),repCodeWrap=$('repCodeWrap'),repMembersWrap=$('repMembersWrap'),repMetricsWrap=$('repMetricsWrap'),repMetricTable=$('repMetricTable');
+repCode=$('repCode'),repMembers=$('repMembers'),caseNumWrap=$('caseNumWrap'),repCodeWrap=$('repCodeWrap'),repMembersWrap=$('repMembersWrap'),repMetricsWrap=$('repMetricsWrap'),repMetricTable=$('repMetricTable'),repBudgetWrap=$('repBudgetWrap'),repBudgetTable=$('repBudgetTable'),repServiceWrap=$('repServiceWrap'),repServiceTable=$('repServiceTable');
 let imgs=[],materialFiles=[],parsedMaterial='',finalOutline='',finalText='';
 // 结项成效指标台账：target 为立项目标，actual 为实际完成（据实填写，留空则标待补充佐证）
 let repMetrics=[
@@ -150,6 +192,22 @@ let repMetrics=[
  {name:'专题讲座/健康咨询活动（场）',target:'',actual:'',note:''},
  {name:'覆盖师生人数（人）',target:'',actual:'',note:''},
  {name:'研究报告/案例/论文成果（份·篇）',target:'1',actual:'',note:''}
+];
+// 经费预算分项（默认骨架，可据实修改；金额单位：元）
+let repBudget=[
+ {name:'宣传资料与展板',amount:'200'},
+ {name:'志愿者保障与培训',amount:'200'},
+ {name:'活动物料与测评耗材',amount:'300'},
+ {name:'办公与资料整理',amount:'150'},
+ {name:'其他机动',amount:'150'}
+];
+// 服务项目分类（默认骨架，可据实修改；数量单位：人次）
+let repServices=[
+ {name:'健康评估与筛查',count:'120'},
+ {name:'运动训练指导',count:'110'},
+ {name:'健康宣教与讲座',count:'80'},
+ {name:'随访与回访',count:'60'},
+ {name:'心理疏导与咨询',count:'30'}
 ];
 // 五阶段实施进度骨架（时间与工作内容以素材/正式立项书为准）
 const REPORT_STAGES=[
@@ -180,6 +238,8 @@ function onTypeChange(){
   repCodeWrap.style.display=rep?'':'none';
   repMembersWrap.style.display=rep?'':'none';
   repMetricsWrap.style.display=rep?'':'none';
+  repBudgetWrap.style.display=rep?'':'none';
+  repServiceWrap.style.display=rep?'':'none';
   $('labName').textContent=rep?'主持人':'姓名';
   $('labCollege').textContent=rep?'申报单位':'学院';
   $('labDept').textContent=rep?'项目类别':'系（教研室）';
@@ -207,6 +267,8 @@ function initTypeFromUrl(){
 }
 initTypeFromUrl();
 renderMetricTable();
+renderBudgetTable();
+renderServiceTable();
 async function checkS(){try{let r=await fetch(API+'/api/model-status'),d=await r.json();sList.innerHTML=d.data.map(m=>`<div class="status-item"><span class="dot ${m.available?'g':'r'}"></span>${m.name}</div>`).join('')}catch{}}checkS();setInterval(checkS,60000);
 function setS(n,c){document.getElementById('s'+n).classList.add(c)}
 async function callRefine(action,payload){let r=await fetch(API+'/api/teacher/refine',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,payload})}),d=await r.json();if(d.code!==0)throw new Error(d.msg);return d.data}
@@ -348,8 +410,18 @@ function removeMetricRow(i){ repMetrics.splice(i,1); renderMetricTable(); }
 function repMetricsMaterial(){
   const rows=repMetrics.filter(m=>m.name&&m.name.trim());
   if(!rows.length)return '';
-  return '【成效指标台账（实际完成值据实填写，未取得佐证的留空；报告中未填项标注“待补充佐证”，不得在台账之外新增人次、场次、满意度等数字）】\n'
+  return '【成效指标台账（量化数值以本表为准，表外不另造数字；定性举措与佐证说明可结合专业常识稳妥补充；获奖、论文、媒体名、报道标题、个人事迹不得编造）】\n'
    +rows.map(m=>`- ${m.name.trim()}：立项目标 ${m.target.trim()||'未列明'}；实际完成 ${m.actual.trim()||'（待补充佐证）'}${m.note.trim()?'；佐证/备注：'+m.note.trim():''}`).join('\n');
+}
+function budgetMaterial(){
+  const rows=repBudget.filter(b=>b.name&&b.name.trim()&&metricNum(b.amount)!=null);
+  if(!rows.length)return '';
+  return '【经费预算分项（金额单位：元，量化金额以本表为准）】\n'+rows.map(b=>`- ${b.name.trim()}：${metricNum(b.amount)} 元`).join('\n');
+}
+function serviceMaterial(){
+  const rows=repServices.filter(s=>s.name&&s.name.trim()&&metricNum(s.count)!=null);
+  if(!rows.length)return '';
+  return '【服务项目分类（数量单位：人次，量化数量以本表为准）】\n'+rows.map(s=>`- ${s.name.trim()}：${metricNum(s.count)} 人次`).join('\n');
 }
 function metricsTableHtml(){
   const rows=repMetrics.filter(m=>m.name&&m.name.trim());
@@ -377,6 +449,156 @@ function metricBarsHtml(){
 function stageTableHtml(){
   const body=REPORT_STAGES.map(s=>`<tr><td>${escHtml(s.stage)}</td><td>${escHtml(s.period)}</td><td>${escHtml(s.work)}</td></tr>`).join('');
   return '<table class="rep-table"><thead><tr><th>阶段</th><th>时间区间</th><th>主要工作</th></tr></thead><tbody>'+body+'</tbody></table>';
+}
+
+// ===== 经费预算分项 / 服务项目分类 可填表 =====
+function renderBudgetTable(){
+  if(!repBudgetTable)return;
+  const head='<table class="rep-table"><thead><tr><th>预算分项</th><th style="width:160px">金额（元）</th><th style="width:58px"></th></tr></thead><tbody>';
+  const rows=repBudget.map((b,i)=>`<tr>
+    <td><input class="c" style="padding:7px" value="${escAttr(b.name)}" onchange="repBudget[${i}].name=this.value"></td>
+    <td><input class="c" style="padding:7px" value="${escAttr(b.amount)}" inputmode="decimal" onchange="repBudget[${i}].amount=this.value"></td>
+    <td><button type="button" class="btn btn-o" style="padding:5px 10px;font-size:11px;margin:0" onclick="removeBudgetRow(${i})">移除</button></td>
+  </tr>`).join('');
+  repBudgetTable.innerHTML=head+rows+'</tbody></table>';
+}
+function addBudgetRow(){ repBudget.push({name:'',amount:''}); renderBudgetTable(); }
+function removeBudgetRow(i){ repBudget.splice(i,1); renderBudgetTable(); }
+function renderServiceTable(){
+  if(!repServiceTable)return;
+  const head='<table class="rep-table"><thead><tr><th>服务分类</th><th style="width:160px">数量（人次）</th><th style="width:58px"></th></tr></thead><tbody>';
+  const rows=repServices.map((s,i)=>`<tr>
+    <td><input class="c" style="padding:7px" value="${escAttr(s.name)}" onchange="repServices[${i}].name=this.value"></td>
+    <td><input class="c" style="padding:7px" value="${escAttr(s.count)}" inputmode="decimal" onchange="repServices[${i}].count=this.value"></td>
+    <td><button type="button" class="btn btn-o" style="padding:5px 10px;font-size:11px;margin:0" onclick="removeServiceRow(${i})">移除</button></td>
+  </tr>`).join('');
+  repServiceTable.innerHTML=head+rows+'</tbody></table>';
+}
+function addServiceRow(){ repServices.push({name:'',count:''}); renderServiceTable(); }
+function removeServiceRow(i){ repServices.splice(i,1); renderServiceTable(); }
+
+// ===== 报告图通用 =====
+const PIE_COLORS=['#1e40af','#0f766e','#7c3aed','#d97706','#dc2626','#0891b2','#65a30d','#db2777'];
+function figWrap(title,inner){ return `<div class="rep-fig"><div class="rep-fig-title">${escHtml(title)}</div>${inner}</div>`; }
+function budgetItems(){
+  return repBudget.filter(b=>b.name&&b.name.trim()&&metricNum(b.amount)!=null)
+    .map(b=>({name:b.name.trim(),value:metricNum(b.amount),color:''}));
+}
+function serviceItems(){
+  return repServices.filter(s=>s.name&&s.name.trim()&&metricNum(s.count)!=null)
+    .map(s=>({name:s.name.trim(),value:metricNum(s.count)}));
+}
+function pieSvgHtml(items){
+  const total=items.reduce((a,b)=>a+b.value,0);
+  if(!items.length||total<=0)return '<p style="text-indent:0;color:var(--light);font-size:12px">预算分项待补充后生成饼图。</p>';
+  const R=80,CX=100,CY=100;
+  let a0=-Math.PI/2,paths='';
+  items.forEach((it,idx)=>{
+    it.color=PIE_COLORS[idx%PIE_COLORS.length];
+    const frac=it.value/total;
+    const a1=a0+frac*2*Math.PI;
+    const x1=CX+R*Math.cos(a0),y1=CY+R*Math.sin(a0);
+    const x2=CX+R*Math.cos(a1),y2=CY+R*Math.sin(a1);
+    const large=frac>0.5?1:0;
+    if(frac>=0.999){ paths+=`<circle cx="${CX}" cy="${CY}" r="${R}" fill="${it.color}"/>`; }
+    else{ paths+=`<path d="M${CX},${CY} L${x1.toFixed(2)},${y1.toFixed(2)} A${R},${R} 0 ${large} 1 ${x2.toFixed(2)},${y2.toFixed(2)} Z" fill="${it.color}"/>`; }
+    a0=a1;
+  });
+  const legend=items.map(it=>`<div class="li"><span class="sw" style="background:${it.color}"></span>${escHtml(it.name)}　${it.value} 元（${(it.value/total*100).toFixed(1)}%）</div>`).join('');
+  return `<div class="fig-pie-wrap"><svg viewBox="0 0 200 200" width="180" height="180" role="img">${paths}</svg><div class="fig-pie-legend">${legend}</div></div>`;
+}
+
+// ===== 12 幅报告图 =====
+function figFrameworkHtml(){
+  const top='<div class="fig-layer"><div class="fig-box dark">党建引领 · 立德树人</div></div><div class="fig-down">▼</div>';
+  const mid='<div class="fig-layer"><div class="fig-box">思想引领<br><span style="font-size:12px;color:var(--light)">理论学习 · 主题党日</span></div><div class="fig-box">组织融合<br><span style="font-size:12px;color:var(--light)">支部共建 · 队伍建设</span></div><div class="fig-box">服务融合<br><span style="font-size:12px;color:var(--light)">专业服务 · 校园健康</span></div></div><div class="fig-down">▼</div>';
+  const bot='<div class="fig-layer"><div class="fig-box teal">“一融双高” · 服务师生健康成长</div></div>';
+  return figWrap('图1 党建引领总体框架图', top+mid+bot);
+}
+function figRoadmapHtml(){
+  const nodes=REPORT_STAGES.map(s=>`<div class="node"><div class="dot"></div><div class="nm">${escHtml(s.stage)}</div><div class="pd">${escHtml(s.period)}</div></div>`).join('');
+  return figWrap('图2 项目五阶段实施路线图', '<div class="fig-road">'+nodes+'</div>');
+}
+function figOrgHtml(){
+  const children=['志愿服务队','宣传组','资料组','培训组'].map(x=>`<div class="fig-box teal">${x}</div>`).join('');
+  return figWrap('图3 工作室组织架构图', `<div class="fig-tree"><div class="fig-box dark">党员运动健康工作室（主持人）</div><div class="children">${children}</div></div>`);
+}
+function figServiceFlowHtml(){
+  const steps=['需求对接','评估筛查','方案制定','干预训练','宣教指导','随访回访'];
+  const flow=steps.map((s,i)=>`<div class="fig-box">${s}</div>${i<steps.length-1?'<div class="fig-arrow">→</div>':''}`).join('');
+  return figWrap('图4 校园运动康复服务流程图', '<div class="fig-flow">'+flow+'</div>');
+}
+function figNeedsHtml(){
+  const cards=[
+    {t:'体态与慢性劳损',p:'圆肩驼背、腰背劳损、关节不适等'},
+    {t:'运动损伤防护',p:'扭伤、拉伤、劳损后康复与预防'},
+    {t:'体能与心肺提升',p:'体能偏弱、心肺耐力与体质改善'},
+    {t:'健康管理与宣教',p:'健康知识、生活方式与习惯养成'}
+  ];
+  return figWrap('图5 师生健康需求分类图', '<div class="fig-cards">'+cards.map(c=>`<div class="fig-card"><h5>${escHtml(c.t)}</h5><p>${escHtml(c.p)}</p></div>`).join('')+'</div>');
+}
+function figTeamHtml(){
+  const leaderRow=repMetrics.find(m=>m.name.indexOf('服务队')>=0);
+  const head=leaderRow&&leaderRow.actual.trim()?`服务队队长（共 ${escHtml(leaderRow.actual.trim())} 人）`:'志愿服务队队长';
+  const groups=['评估组','训练组','宣教组','随访组'];
+  const tree=`<div class="fig-tree"><div class="fig-box dark">${escHtml(head)}</div><div class="children">`+groups.map(g=>`<div class="fig-box teal">${g}</div>`).join('')+'</div></div>';
+  return figWrap('图6 志愿服务队伍结构图', tree);
+}
+function figServiceStatHtml(){
+  const items=serviceItems();
+  if(!items.length)return '';
+  const max=Math.max(...items.map(i=>i.value));
+  const bars=items.map(it=>{
+    const pct=Math.round(it.value/max*100);
+    return `<div class="metric-bar-row"><div class="metric-bar-label">${escHtml(it.name)}</div><div class="metric-bar-track"><div class="metric-bar-fill" style="width:${pct}%"></div></div><div class="metric-bar-val">${it.value} 人次</div></div>`;
+  }).join('');
+  return figWrap('图7 服务项目分类统计图', '<div class="metric-bars">'+bars+'</div>');
+}
+function figGanttHtml(){
+  const months=['6月','7月','8月','9月','10月','11月'];
+  const ranges=[[0,0],[1,1],[2,3],[4,4],[5,5]];
+  const trackW=100/months.length;
+  const rows=REPORT_STAGES.map((s,i)=>{
+    const [a,b]=ranges[i];
+    const left=a*trackW,width=(b-a+1)*trackW;
+    return `<div class="g-row"><div>${escHtml(s.stage)}</div><div class="g-track"><div class="g-bar" style="left:${left}%;width:${width}%"></div></div></div>`;
+  }).join('');
+  const axis='<div class="g-axis"><div></div><div style="display:flex">'+months.map(m=>`<span style="flex:1;text-align:center">${m}</span>`).join('')+'</div></div>';
+  return figWrap('图8 项目实施进度甘特图', '<div class="fig-gantt">'+axis+rows+'</div>');
+}
+function figBudgetPieHtml(){
+  return figWrap('图9 项目经费预算饼图', pieSvgHtml(budgetItems()));
+}
+function figIndicatorSystemHtml(){
+  const branches=[
+    {t:'组织建设',c:'队伍组建 · 工作室运行 · 分工落实'},
+    {t:'服务成效',c:'服务人次 · 满意度 · 覆盖人数'},
+    {t:'成果转化',c:'研究报告 · 典型案例 · 宣传报道'},
+    {t:'融合创新',c:'党建与专业融合 · 机制特色'}
+  ];
+  const children='<div class="children">'+branches.map(b=>`<div class="fig-box teal"><h5 style="font-size:13px;margin-bottom:4px">${escHtml(b.t)}</h5><p style="font-size:11px;color:var(--light);text-indent:0">${escHtml(b.c)}</p></div>`).join('')+'</div>';
+  return figWrap('图10 成效评价指标体系图', '<div class="fig-tree"><div class="fig-box dark">总目标：项目按期结项、成效达标</div>'+children+'</div>');
+}
+function figMechanismHtml(){
+  const left=['思想引领','组织保障','作风锤炼'].map(x=>`<div class="fig-box">${x}</div>`).join('');
+  const right=['评估干预','训练指导','健康宣教'].map(x=>`<div class="fig-box">${x}</div>`).join('');
+  const dual=`<div class="fig-dual"><div>${left}</div><div class="mid">⇄</div><div>${right}</div></div>`;
+  const fusion='<div class="fig-layer" style="margin-top:12px">'+['组织共建','活动共办','资源共享','成效共评'].map(x=>`<div class="fig-box teal">${x}</div>`).join('')+'</div>';
+  return figWrap('图11 党建与专业融合机制图', dual+fusion);
+}
+function figOutcomePathHtml(){
+  const steps=['实践成果','典型案例 / 研究报告','教学转化','校园推广','社会辐射'];
+  const flow=steps.map((s,i)=>`<div class="fig-box">${s}</div>${i<steps.length-1?'<div class="fig-arrow">→</div>':''}`).join('');
+  return figWrap('图12 项目成果转化路径图', '<div class="fig-flow">'+flow+'</div>');
+}
+// 按八章归位：返回该章应附的图与表 HTML
+function repChapterExtra(title){
+  if(/^一、项目概况/.test(title))return figFrameworkHtml()+figMechanismHtml();
+  if(/^二、研究目标/.test(title))return figOrgHtml()+figNeedsHtml();
+  if(/^三、实施过程/.test(title))return stageTableHtml()+figRoadmapHtml()+figServiceFlowHtml()+figTeamHtml()+figGanttHtml();
+  if(/^四、主要成效/.test(title))return metricsTableHtml()+metricBarsHtml()+figServiceStatHtml()+figBudgetPieHtml()+figIndicatorSystemHtml();
+  if(/^五、成果清单/.test(title))return figOutcomePathHtml();
+  return '';
 }
 
 
@@ -408,7 +630,7 @@ async function startFlow(){
  }else{
   info=`姓名：${nameInput.value}\n学院：${college.value}\n系（教研室）：${dept.value}\n成果类型：${resultType.value}\n实践单位：${company.value}\n时间：${dateInput.value}\n材料类型：${type.value}`;
  }
- let fullMaterial=info+'\n\n工作素材：\n'+materialEl.value+(materialFiles.length?'\n\n'+attachmentMaterial():'')+(isReport()?'\n\n'+repMetricsMaterial():'');
+ let fullMaterial=info+'\n\n工作素材：\n'+materialEl.value+(materialFiles.length?'\n\n'+attachmentMaterial():'')+(isReport()?'\n\n'+repMetricsMaterial()+'\n\n'+budgetMaterial()+'\n\n'+serviceMaterial():'');
  let rawTpl=tpl.value;
  let tplKeywords=extractTemplateKeywords(rawTpl);
  window._tplKeywords=tplKeywords;
@@ -449,11 +671,12 @@ async function confirmOutline(){
   let repPrompt=`你是高校党建创新项目结项/验收报告撰写专家，熟悉高校党建“一融双高”、立德树人、党建与专业深度融合的话语体系。请严格按确认大纲撰写结项/验收报告正文，章节顺序固定为：
 ${REPORT_CHAPTERS.map((c,i)=>i+1+'. '+c).join('\n')}
 规则：
-1. 事实100%来自真实素材与成效指标台账；成效数据以台账“实际完成”为准，台账已填的数值可直接引用，台账未填的指标写“（待补充佐证）”；素材与台账未提供的服务人次、论文、报道、获奖、荣誉、宣传语一律不得编造，不得在台账之外新增人次、场次、满意度、覆盖人数等数字；
-2. 内容紧扣本项目实际、详实具体，避免空泛套话；结合运动康复/校园健康专业知识把工作流程、举措、成效写具体；
-3. 对照立项书目标与任务逐项说明完成情况；按准备期、启动期、实施期、深化期、总结推广期梳理实施过程；第四章“主要成效与数据”须围绕台账指标逐项对照说明完成情况与佐证；
-4. 正文不自行绘制图片表格（指标对照表、阶段表由系统在对应章节插入），不出现“此处插入”类占位；不用#、*、-等markdown符号，输出纯文本；
-5. 正文目标 10000 字以上，各章均衡展开。
+1. 量化指标（服务人次、队伍人数、满意度、报道次数、活动场次、覆盖人数、成果份数、预算金额）一律以成效台账与预算/分类表为准，表内已填数值可直接引用，表内未填的写“（待补充佐证）”，不得在表外另造数字；
+2. 佐证备注、工作举措、机制流程、服务分类、典型做法等定性内容，素材或台账未明确时，可结合本项目类型与运动康复/校园健康专业常识作稳妥、具体的表述与细节补充，使内容饱满、不流于空泛；
+3. 仍不得编造：获奖荣誉、论文著作、媒体名称、报道标题、个人事迹、外部评价及具体文件名；
+4. 对照立项书目标与任务逐项说明完成情况；按准备期、启动期、实施期、深化期、总结推广期梳理实施过程；第四章“主要成效与数据”须围绕台账指标逐项对照说明完成情况与佐证；
+5. 正文不自行绘制图片表格（对照表、阶段表、各类图由系统在对应章节插入），不出现“此处插入”类占位；不用#、*、-等markdown符号，输出纯文本；
+6. 正文目标 10000 字以上，各章均衡展开。
 项目信息与真实素材：${parsedMaterial}
 确认大纲：${finalOutline}`;
   let dR=await callRefine('write_part',{partPrompt:repPrompt,partType:'detail',maxTokens:8000});
@@ -686,9 +909,7 @@ function renderDoc(){
      return `<p>${l}</p>`;
     }
     if(/^[一二三四五六七八九十]+、/.test(l)){
-     let extra='';
-     if(rep&&/^三、实施过程/.test(l))extra=stageTableHtml();
-     else if(rep&&/^四、主要成效/.test(l))extra=metricsTableHtml()+metricBarsHtml();
+     const extra=rep?repChapterExtra(l):'';
      return `<h2>${l}</h2>${extra}`;
     }
     if(/^（[一二三四五六七八九十]+）/.test(l))return `<h3>${l}</h3>`;
@@ -724,7 +945,7 @@ async function exportWord(){
  const coverWord=rep
   ? `<div class="cover"><h1>党建创新项目<br>结项/验收报告</h1><p>项目名称：${company.value}</p><p>项目编号：${repCode.value||'（待核对正式编号）'}</p><p>主持人：${nameInput.value}</p><p>申报单位：${college.value}</p><p>项目类别：${dept.value}</p><p>研究周期：${dateInput.value}</p><p>成果形式：${resultType.value}</p>${repMembers.value?`<p>课题组成员：${repMembers.value}</p>`:''}</div>`
   : `<div class="cover"><h1>青年教师专业实践<br>成果材料</h1><p>成果类型：${resultType.value}</p><p>学院：${college.value}</p><p>系（教研室）：${dept.value}</p><p>实践单位：${company.value}</p><p>姓名：${nameInput.value}</p><p>完成时间：${dateInput.value}</p></div>`;
- let html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>body{font-family:宋体;line-height:2;font-size:14pt;padding:50px}h1{text-align:center;font-size:22pt}h2{font-size:16pt;border-bottom:1px solid #000;padding-bottom:5px}p{text-indent:2em;margin:8px 0}.cover p{text-indent:0;text-align:center}.toc p{text-indent:0}.rep-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12pt}.rep-table th,.rep-table td{border:1px solid #000;padding:6px 8px;line-height:1.6}.rep-table th{background:#f1f5f9}</style></head><body>
+ let html=`<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><style>body{font-family:宋体;line-height:2;font-size:14pt;padding:50px}h1{text-align:center;font-size:22pt}h2{font-size:16pt;border-bottom:1px solid #000;padding-bottom:5px}p{text-indent:2em;margin:8px 0}.cover p{text-indent:0;text-align:center}.toc p{text-indent:0}.rep-table{width:100%;border-collapse:collapse;margin:12px 0;font-size:12pt}.rep-table th,.rep-table td{border:1px solid #000;padding:6px 8px;line-height:1.6}.rep-table th{background:#f1f5f9}.rep-fig{border:1px solid #ccc;border-radius:8px;padding:12px;margin:12px 0}.rep-fig-title{font-size:13pt;font-weight:bold;text-align:center;margin-bottom:8px}.fig-layer,.fig-flow,.fig-road{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:8px 0}.fig-box{border:1px solid #c7d2fe;background:#eef2ff;border-radius:6px;padding:7px 10px;font-size:11pt;text-align:center}.fig-box.dark{background:#1e3a8a;color:#fff}.fig-box.teal{background:#f0fdfa}.fig-down,.fig-arrow{text-align:center;color:#1e40af}.fig-tree{display:flex;flex-direction:column;align-items:center}.fig-tree .children{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:8px}.fig-cards{display:flex;gap:10px;flex-wrap:wrap}.fig-card{border:1px solid #ccc;border-radius:6px;padding:8px;flex:1;min-width:120px;text-align:center}.fig-card h5{font-size:11pt;margin-bottom:4px}.fig-card p{font-size:10pt}.metric-bar-row{display:flex;gap:10px;align-items:center;margin:8px 0}.metric-bar-label{width:150px}.metric-bar-track{background:#e2e8f0;border-radius:5px;height:16px;flex:1}.metric-bar-fill{height:100%;background:#1e40af;border-radius:5px}.metric-bar-val{width:90px;font-size:10pt}.fig-gantt .g-row{display:flex;gap:10px;margin:7px 0}.fig-gantt .g-track{background:#f1f5f9;border-radius:5px;height:18px;flex:1;position:relative}.fig-gantt .g-bar{position:absolute;top:2px;bottom:2px;background:#1e40af;border-radius:4px}.fig-dual{display:flex;align-items:center;gap:10px}.fig-dual>div{flex:1}.fig-pie-wrap{display:flex;gap:16px;align-items:center;flex-wrap:wrap}</style></head><body>
  ${coverWord}
  <h2>目录</h2>${tocWord}
  ${photoTitle}${photoHtml}
@@ -739,9 +960,7 @@ async function exportWord(){
      return '<p>'+l+'</p>';
     }
     if(/^[一二三四五六七八九十]+、/.test(l)){
-     let extra='';
-     if(rep&&/^三、实施过程/.test(l))extra=stageTableHtml();
-     else if(rep&&/^四、主要成效/.test(l))extra=metricsTableHtml();
+     const extra=rep?repChapterExtra(l):'';
      return '<h2>'+l+'</h2>'+extra;
     }
     if(/^（[一二三四五六七八九十]+）/.test(l))return '<h3>'+l+'</h3>';
@@ -1113,7 +1332,7 @@ async function exportSpeechOutline(e){
 }
 
 // 强制挂载全局，保证onclick可访问
-Object.assign(window,{startFlow,confirmOutline,exportWord,exportPPT,exportSpeechOutline,loadTpl,loadImgs,copyAll,fetchAiPptSlides,splitCases,buildPptStructure,cleanText,reviewFullText,rewriteChapter,toggleChapterPanel,splitChapters,loadMaterialFiles,removeMaterialFile,addMetricRow,removeMetricRow,renderMetricTable});
+Object.assign(window,{startFlow,confirmOutline,exportWord,exportPPT,exportSpeechOutline,loadTpl,loadImgs,copyAll,fetchAiPptSlides,splitCases,buildPptStructure,cleanText,reviewFullText,rewriteChapter,toggleChapterPanel,splitChapters,loadMaterialFiles,removeMaterialFile,addMetricRow,removeMetricRow,renderMetricTable,addBudgetRow,removeBudgetRow,renderBudgetTable,addServiceRow,removeServiceRow,renderServiceTable,renderDoc,repChapterExtra});
 </script>
 </body>
 </html>
