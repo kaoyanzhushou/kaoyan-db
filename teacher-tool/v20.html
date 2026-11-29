@@ -6,6 +6,7 @@
 <title>教师材料智能生成器 - 正式修复版</title>
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/docx@9.16.2/dist/index.iife.min.js"></script>
 <style>
 :root{--primary:#1e40af;--success:#16a34a;--danger:#dc2626;--bg:#f1f5f9;--card:#fff;--border:#e2e8f0;--text:#1e293b;--light:#64748b}
 *{margin:0;padding:0;box-sizing:border-box;font-family:"Microsoft YaHei",sans-serif}
@@ -164,7 +165,7 @@ textarea.c{min-height:110px;resize:vertical}
 <button class="btn btn-o" onclick="copyAll()">复制全文</button>
 <button class="btn btn-o" id="btnReview" onclick="reviewFullText(event)">分段校核定稿</button>
 <button class="btn btn-o" id="btnChapters" onclick="toggleChapterPanel()">分章重写</button>
-<button class="btn btn-p" onclick="exportWord(event)">导出Word（含照片）</button>
+<button class="btn btn-p" onclick="exportDocx(event)">导出Word（.docx，含照片）</button>
 <button class="btn btn-o" id="btnSpeech" onclick="exportSpeechOutline(event)">导出演讲提纲</button>
 <button class="btn btn-p" id="btnPpt" style="background:#0f766e" onclick="exportPPT(event)">生成汇报PPT</button>
 </div></div>
@@ -967,6 +968,167 @@ function renderDoc(){
  renderChapterPanel();
 }
 function copyAll(){if(!finalText){appToast('暂无正文可复制','error');return;}navigator.clipboard.writeText(finalText).then(()=>appToast('已复制正文','ok')).catch(()=>appToast('复制失败，请手动选择复制','error'))}
+
+// ===== 真 .docx 导出（OOXML；图表用原生表格/层级段落重建，照片嵌图片） =====
+function dxRun(text,opts){
+  opts=opts||{};
+  return new docx.TextRun({text:String(text==null?'':text),bold:!!opts.bold,size:opts.size||22,
+    color:opts.color,font:{ascii:'宋体',eastAsia:'宋体'}});
+}
+function dxPara(text,opts){
+  opts=opts||{};
+  return new docx.Paragraph({alignment:opts.align,spacing:{after:opts.after!=null?opts.after:120},
+    children:[dxRun(text,opts)]});
+}
+function dxCell(text,opts){
+  opts=opts||{};
+  return new docx.TableCell({shading:opts.fill?{fill:opts.fill}:undefined,
+    children:[new docx.Paragraph({children:[dxRun(text,{bold:opts.bold,size:opts.size||20})]})]});
+}
+function dxTable(headers,rows){
+  const head=new docx.TableRow({tableHeader:true,children:headers.map(h=>dxCell(h,{bold:true,fill:'F1F5F9'}))});
+  const body=rows.map(r=>new docx.TableRow({children:r.map(c=>dxCell(c))}));
+  return new docx.Table({width:{size:100,type:docx.WidthType.PERCENTAGE},rows:[head,...body]});
+}
+function dataUrlToBuf(durl){
+  const b64=String(durl).split(',')[1]||'';
+  const bin=atob(b64); const arr=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i);
+  return arr;
+}
+// 各图项在 docx 内的重建：build 返回 docx 元素数组；keys 与网页锚点一致
+function dxFigItems(){
+  return [
+    {re:/^一、项目概况/, items:[
+      {keys:['立项背景','项目概况','总体思路','党建引领','建设背景','背景'],build:()=>[
+        dxPara('党建引领 · 立德树人',{bold:true,align:docx.AlignmentType.CENTER}),
+        dxPara('思想引领（理论学习·主题党日）｜组织融合（支部共建·队伍建设）｜服务融合（专业服务·校园健康）'),
+        dxPara('“一融双高” · 服务师生健康成长',{bold:true,align:docx.AlignmentType.CENTER})]},
+      {keys:['融合机制','党建与专业','共建','双高','机制保障','组织保障'],build:()=>[
+        dxPara('党建侧：思想引领 · 组织保障 · 作风锤炼　⇄　专业侧：评估干预 · 训练指导 · 健康宣教'),
+        dxPara('共建共享：组织共建 · 活动共办 · 资源共享 · 成效共评')]}
+    ]},
+    {re:/^二、研究目标/, items:[
+      {keys:['组织架构','工作室','队伍分工','分工','组织体系','架构'],build:()=>[
+        dxPara('党员运动健康工作室（主持人）',{bold:true,align:docx.AlignmentType.CENTER}),
+        dxPara('志愿服务队 ｜ 宣传组 ｜ 资料组 ｜ 培训组')]},
+      {keys:['需求分析','服务对象','师生需求','健康现状','人群','问题分析'],build:()=>[
+        dxTable(['需求类别','说明'],[
+          ['体态与慢性劳损','圆肩驼背、腰背劳损、关节不适等'],
+          ['运动损伤防护','扭伤、拉伤、劳损后康复与预防'],
+          ['体能与心肺提升','体能偏弱、心肺耐力与体质改善'],
+          ['健康管理与宣教','健康知识、生活方式与习惯养成']])]}
+    ]},
+    {re:/^三、实施过程/, items:[
+      {keys:['阶段安排','实施阶段','五阶段','时间安排','阶段进度','准备期','启动期','实施期','深化期','总结推广'],build:()=>[
+        dxTable(['阶段','时间区间','主要工作'],REPORT_STAGES.map(s=>[s.stage,s.period,s.work]))]},
+      {keys:['实施路线','推进路径','阶段推进','工作步骤','阶段安排'],build:()=>[
+        dxPara(REPORT_STAGES.map(s=>s.stage).join(' → '))]},
+      {keys:['服务流程','工作流程','对接','评估筛查','方案制定','干预训练','随访回访','闭环'],build:()=>[
+        dxPara('需求对接 → 评估筛查 → 方案制定 → 干预训练 → 宣教指导 → 随访回访')]},
+      {keys:['志愿队伍','队伍建设','人员分工','分组','骨干','志愿者'],build:()=>{
+        const leader=repMetrics.find(m=>m.name.indexOf('服务队')>=0);
+        const head=leader&&leader.actual.trim()?'服务队队长（共 '+leader.actual.trim()+' 人）':'志愿服务队队长';
+        return [dxPara(head,{bold:true,align:docx.AlignmentType.CENTER}),dxPara('评估组 ｜ 训练组 ｜ 宣教组 ｜ 随访组')];}},
+      {keys:['进度安排','实施进度','时间节点','排期','进度计划'],build:()=>[
+        dxTable(['阶段','时间区间'],REPORT_STAGES.map(s=>[s.stage,s.period]))]}
+    ]},
+    {re:/^四、主要成效/, items:[
+      {keys:['指标完成','对照','目标完成','成效指标','完成情况'],build:()=>[
+        dxTable(['成效指标','立项目标','实际完成','佐证/备注'],
+          repMetrics.filter(m=>m.name&&m.name.trim()).map(m=>[m.name.trim(),m.target.trim()||'未列明',m.actual.trim()||'（待补充佐证）',m.note.trim()||'—']))]},
+      {keys:['完成率','达标情况','对比'],build:()=>{
+        const rows=repMetrics.filter(m=>m.name&&m.name.trim()).map(m=>{
+          const a=metricNum(m.actual),t=metricNum(m.target);
+          const r=(a!=null&&t!=null&&t>0)?Math.round(a/t*100)+'%':'—';
+          return [m.name.trim(),m.target.trim()||'—',m.actual.trim()||'—',r];});
+        return rows.length?[dxTable(['指标','目标','实际','完成率'],rows)]:[];}},
+      {keys:['服务分类','项目构成','分类统计','服务项目分布'],build:()=>{
+        const items=serviceItems();
+        return items.length?[dxTable(['服务分类','数量（人次）'],items.map(i=>[i.name,String(i.value)]))]:[];}},
+      {keys:['经费使用','预算支出','经费预算','开支','资金'],build:()=>{
+        const items=budgetItems();const tot=items.reduce((a,b)=>a+b.value,0);
+        return items.length?[dxTable(['预算分项','金额（元）','占比'],items.map(i=>[i.name,String(i.value),tot>0?(i.value/tot*100).toFixed(1)+'%':'—']))]:[];}},
+      {keys:['评价体系','指标维度','考核评价','成效评价'],build:()=>[
+        dxPara('总目标：项目按期结项、成效达标',{bold:true,align:docx.AlignmentType.CENTER}),
+        dxPara('组织建设：队伍组建 · 工作室运行 · 分工落实｜服务成效：服务人次 · 满意度 · 覆盖人数｜成果转化：研究报告 · 典型案例 · 宣传报道｜融合创新：党建与专业融合 · 机制特色')]}
+    ]},
+    {re:/^五、成果清单/, items:[
+      {keys:['成果转化','成果运用','推广应用','辐射','教学转化'],build:()=>[
+        dxPara('实践成果 → 典型案例 / 研究报告 → 教学转化 → 校园推广 → 社会辐射')]}
+    ]}
+  ];
+}
+function buildDocxChildren(lines,rep){
+  const figMap=rep?dxFigItems():[];
+  let pending=[],inCases=false; const children=[];
+  const flush=()=>{ if(pending.length){ pending.forEach(it=>children.push(...it.build())); pending=[]; } };
+  const attach=(text)=>{
+    const hit=pending.filter(x=>x.keys.some(k=>text.includes(k)));
+    if(!hit.length)return;
+    hit.forEach(x=>pending.splice(pending.indexOf(x),1));
+    hit.forEach(x=>children.push(...x.build()));
+  };
+  lines.forEach(l=>{
+    if(/^成果材料/.test(l)){inCases=true;children.push(dxPara('成果材料：教学案例',{bold:true,align:docx.AlignmentType.CENTER}));return;}
+    if(inCases){
+      if(/^案例[一二三四五六七八九十]+[:：]/.test(l)){children.push(dxPara(l,{bold:true}));return;}
+      if(/^[一二三四五六七八九十]+、/.test(l)){children.push(dxPara(l,{bold:true}));return;}
+      children.push(dxPara(l)); return;
+    }
+    if(/^[一二三四五六七八九十]+、/.test(l)){
+      flush();
+      const m=rep?figMap.find(x=>x.re.test(l)):null;
+      pending=m?m.items.map(x=>({build:x.build,keys:x.keys})):[];
+      children.push(new docx.Paragraph({children:[dxRun(l,{bold:true,size:28})]})); return;
+    }
+    if(/^（[一二三四五六七八九十]+）/.test(l)){
+      children.push(new docx.Paragraph({children:[dxRun(l,{bold:true,size:24})]})); attach(l); return;
+    }
+    children.push(dxPara(l)); attach(l);
+  });
+  flush();
+  return children;
+}
+async function exportDocx(){
+  const btn=event.target; const old=btn.textContent;
+  btn.disabled=true; btn.textContent='导出中...';
+  try{
+    if(!finalText){appToast('暂无正文可导出','error');btn.disabled=false;btn.textContent=old;return;}
+    const cleanContent=stripPlaceholders(cleanText(finalText));
+    const lines=cleanContent.split('\n').map(x=>x.trim()).filter(Boolean);
+    const rep=isReport(); const children=[];
+    if(rep){
+      children.push(dxPara('党建创新项目',{bold:true,align:docx.AlignmentType.CENTER,size:36,after:80}));
+      children.push(dxPara('结项/验收报告',{bold:true,align:docx.AlignmentType.CENTER,size:32,after:200}));
+      const cover=[['项目名称',company.value],['项目编号',repCode.value||'（待核对正式编号）'],['主持人',nameInput.value],
+        ['申报单位',college.value],['项目类别',dept.value],['研究周期',dateInput.value],['成果形式',resultType.value]];
+      if(repMembers.value)cover.push(['课题组成员',repMembers.value]);
+      cover.forEach(kv=>children.push(dxPara(kv[0]+'：'+kv[1],{align:docx.AlignmentType.CENTER})));
+    }else{
+      children.push(dxPara('青年教师专业实践成果材料',{bold:true,align:docx.AlignmentType.CENTER,size:36,after:200}));
+      const cover=[['成果类型',resultType.value],['学院',college.value],['系（教研室）',dept.value],
+        ['实践单位',company.value],['姓名',nameInput.value],['完成时间',dateInput.value]];
+      cover.forEach(kv=>children.push(dxPara(kv[0]+'：'+kv[1],{align:docx.AlignmentType.CENTER})));
+    }
+    for(const x of imgs.slice(0,4)){
+      try{
+        const d=await imgToDataUrl(x); const buf=dataUrlToBuf(d);
+        children.push(new docx.Paragraph({alignment:docx.AlignmentType.CENTER,
+          children:[new docx.ImageRun({data:buf,transformation:{width:380,height:250}})]}));
+        children.push(dxPara('实践现场照片',{align:docx.AlignmentType.CENTER,size:18}));
+      }catch(e){}
+    }
+    children.push(...buildDocxChildren(lines,rep));
+    const doc=new docx.Document({sections:[{children}]});
+    const blob=await docx.Packer.toBlob(doc);
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+    a.download=nameInput.value+'_'+type.value+'.docx';
+    document.body.appendChild(a); a.click(); a.remove();
+    appToast('已导出 .docx','ok');
+  }catch(e){appToast('导出失败：'+e.message,'error');}
+  btn.disabled=false; btn.textContent=old;
+}
 async function exportWord(){
  const btn=event.target;
  const oldText=btn.textContent;
@@ -1370,7 +1532,7 @@ async function exportSpeechOutline(e){
 }
 
 // 强制挂载全局，保证onclick可访问
-Object.assign(window,{startFlow,confirmOutline,exportWord,exportPPT,exportSpeechOutline,loadTpl,loadImgs,copyAll,fetchAiPptSlides,splitCases,buildPptStructure,cleanText,reviewFullText,rewriteChapter,toggleChapterPanel,splitChapters,loadMaterialFiles,removeMaterialFile,addMetricRow,removeMetricRow,renderMetricTable,addBudgetRow,removeBudgetRow,renderBudgetTable,addServiceRow,removeServiceRow,renderServiceTable,renderDoc,repChapterExtra});
+Object.assign(window,{startFlow,confirmOutline,exportWord,exportDocx,exportPPT,exportSpeechOutline,loadTpl,loadImgs,copyAll,fetchAiPptSlides,splitCases,buildPptStructure,cleanText,reviewFullText,rewriteChapter,toggleChapterPanel,splitChapters,loadMaterialFiles,removeMaterialFile,addMetricRow,removeMetricRow,renderMetricTable,addBudgetRow,removeBudgetRow,renderBudgetTable,addServiceRow,removeServiceRow,renderServiceTable,renderDoc,repChapterExtra});
 </script>
 </body>
 </html>
