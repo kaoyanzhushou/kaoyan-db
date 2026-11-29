@@ -980,15 +980,26 @@ function dxPara(text,opts){
   return new docx.Paragraph({alignment:opts.align,spacing:{after:opts.after!=null?opts.after:120},
     children:[dxRun(text,opts)]});
 }
+function dxBorder(){ const b={style:docx.BorderStyle.SINGLE,size:4,color:'B7C3D0'}; return {top:b,bottom:b,left:b,right:b,insideHorizontal:b,insideVertical:b}; }
 function dxCell(text,opts){
   opts=opts||{};
-  return new docx.TableCell({shading:opts.fill?{fill:opts.fill}:undefined,
-    children:[new docx.Paragraph({children:[dxRun(text,{bold:opts.bold,size:opts.size||20})]})]});
+  const o=(typeof text==='object'&&text)?text:{};
+  const lines=o.lines||(Array.isArray(text)?text:[text]);
+  const bold=o.bold!=null?o.bold:opts.bold;
+  const fill=o.fill||opts.fill;
+  const size=o.size||opts.size||20;
+  const align=o.align||opts.align;
+  const paras=lines.map(ln=>new docx.Paragraph({alignment:align,children:[dxRun(ln,{bold:!!bold,size})]}));
+  return new docx.TableCell({shading:fill?{fill}:undefined,children:paras});
 }
 function dxTable(headers,rows){
   const head=new docx.TableRow({tableHeader:true,children:headers.map(h=>dxCell(h,{bold:true,fill:'F1F5F9'}))});
   const body=rows.map(r=>new docx.TableRow({children:r.map(c=>dxCell(c))}));
-  return new docx.Table({width:{size:100,type:docx.WidthType.PERCENTAGE},rows:[head,...body]});
+  return new docx.Table({width:{size:100,type:docx.WidthType.PERCENTAGE},borders:dxBorder(),rows:[head,...body]});
+}
+function dxGrid(rows,cellOpts){
+  const body=rows.map(r=>new docx.TableRow({children:r.map(c=>dxCell(c,cellOpts||{}))}));
+  return new docx.Table({width:{size:100,type:docx.WidthType.PERCENTAGE},borders:dxBorder(),rows:body});
 }
 function dataUrlToBuf(durl){
   const b64=String(durl).split(',')[1]||'';
@@ -998,20 +1009,26 @@ function dataUrlToBuf(durl){
 }
 // 各图项在 docx 内的重建：build 返回 docx 元素数组；keys 与网页锚点一致
 function dxFigItems(){
+  const C=docx.AlignmentType.CENTER;
   return [
     {re:/^一、项目概况/, items:[
       {keys:['立项背景','项目概况','总体思路','党建引领','建设背景','背景'],build:()=>[
-        dxPara('党建引领 · 立德树人',{bold:true,align:docx.AlignmentType.CENTER}),
-        dxPara('思想引领（理论学习·主题党日）｜组织融合（支部共建·队伍建设）｜服务融合（专业服务·校园健康）'),
-        dxPara('“一融双高” · 服务师生健康成长',{bold:true,align:docx.AlignmentType.CENTER})]},
+        dxPara('党建引领 · 立德树人',{bold:true,align:C}),
+        dxGrid([[
+          {lines:['思想引领','理论学习·主题党日']},
+          {lines:['组织融合','支部共建·队伍建设']},
+          {lines:['服务融合','专业服务·校园健康']}
+        ]]),
+        dxPara('“一融双高” · 服务师生健康成长',{bold:true,align:C})]},
       {keys:['融合机制','党建与专业','共建','双高','机制保障','组织保障'],build:()=>[
-        dxPara('党建侧：思想引领 · 组织保障 · 作风锤炼　⇄　专业侧：评估干预 · 训练指导 · 健康宣教'),
-        dxPara('共建共享：组织共建 · 活动共办 · 资源共享 · 成效共评')]}
+        dxGrid([['思想引领','评估干预'],['组织保障','训练指导'],['作风锤炼','健康宣教']]),
+        dxPara('⇄ 党建侧 ⇄ 专业侧 ⇄',{align:C,size:18}),
+        dxGrid([['组织共建','活动共办','资源共享','成效共评']])]}
     ]},
     {re:/^二、研究目标/, items:[
       {keys:['组织架构','工作室','队伍分工','分工','组织体系','架构'],build:()=>[
-        dxPara('党员运动健康工作室（主持人）',{bold:true,align:docx.AlignmentType.CENTER}),
-        dxPara('志愿服务队 ｜ 宣传组 ｜ 资料组 ｜ 培训组')]},
+        dxPara('党员运动健康工作室（主持人）',{bold:true,align:C}),
+        dxGrid([['志愿服务队','宣传组','资料组','培训组']])]},
       {keys:['需求分析','服务对象','师生需求','健康现状','人群','问题分析'],build:()=>[
         dxTable(['需求类别','说明'],[
           ['体态与慢性劳损','圆肩驼背、腰背劳损、关节不适等'],
@@ -1023,13 +1040,13 @@ function dxFigItems(){
       {keys:['阶段安排','实施阶段','五阶段','时间安排','阶段进度','准备期','启动期','实施期','深化期','总结推广'],build:()=>[
         dxTable(['阶段','时间区间','主要工作'],REPORT_STAGES.map(s=>[s.stage,s.period,s.work]))]},
       {keys:['实施路线','推进路径','阶段推进','工作步骤','阶段安排'],build:()=>[
-        dxPara(REPORT_STAGES.map(s=>s.stage).join(' → '))]},
+        dxGrid([REPORT_STAGES.map(s=>({lines:[s.stage,s.period],align:C}))])]},
       {keys:['服务流程','工作流程','对接','评估筛查','方案制定','干预训练','随访回访','闭环'],build:()=>[
-        dxPara('需求对接 → 评估筛查 → 方案制定 → 干预训练 → 宣教指导 → 随访回访')]},
+        dxGrid([['需求对接','评估筛查','方案制定','干预训练','宣教指导','随访回访']])]},
       {keys:['志愿队伍','队伍建设','人员分工','分组','骨干','志愿者'],build:()=>{
         const leader=repMetrics.find(m=>m.name.indexOf('服务队')>=0);
         const head=leader&&leader.actual.trim()?'服务队队长（共 '+leader.actual.trim()+' 人）':'志愿服务队队长';
-        return [dxPara(head,{bold:true,align:docx.AlignmentType.CENTER}),dxPara('评估组 ｜ 训练组 ｜ 宣教组 ｜ 随访组')];}},
+        return [dxPara(head,{bold:true,align:C}),dxGrid([['评估组','训练组','宣教组','随访组']])];}},
       {keys:['进度安排','实施进度','时间节点','排期','进度计划'],build:()=>[
         dxTable(['阶段','时间区间'],REPORT_STAGES.map(s=>[s.stage,s.period]))]}
     ]},
@@ -1050,12 +1067,17 @@ function dxFigItems(){
         const items=budgetItems();const tot=items.reduce((a,b)=>a+b.value,0);
         return items.length?[dxTable(['预算分项','金额（元）','占比'],items.map(i=>[i.name,String(i.value),tot>0?(i.value/tot*100).toFixed(1)+'%':'—']))]:[];}},
       {keys:['评价体系','指标维度','考核评价','成效评价'],build:()=>[
-        dxPara('总目标：项目按期结项、成效达标',{bold:true,align:docx.AlignmentType.CENTER}),
-        dxPara('组织建设：队伍组建 · 工作室运行 · 分工落实｜服务成效：服务人次 · 满意度 · 覆盖人数｜成果转化：研究报告 · 典型案例 · 宣传报道｜融合创新：党建与专业融合 · 机制特色')]}
+        dxPara('总目标：项目按期结项、成效达标',{bold:true,align:C}),
+        dxGrid([[
+          {lines:['组织建设','队伍组建·工作室运行·分工落实']},
+          {lines:['服务成效','服务人次·满意度·覆盖人数']},
+          {lines:['成果转化','研究报告·典型案例·宣传报道']},
+          {lines:['融合创新','党建与专业融合·机制特色']}
+        ]])]}
     ]},
     {re:/^五、成果清单/, items:[
       {keys:['成果转化','成果运用','推广应用','辐射','教学转化'],build:()=>[
-        dxPara('实践成果 → 典型案例 / 研究报告 → 教学转化 → 校园推广 → 社会辐射')]}
+        dxGrid([['实践成果','典型案例/研究报告','教学转化','校园推广','社会辐射']])]}
     ]}
   ];
 }
