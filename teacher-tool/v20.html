@@ -592,13 +592,70 @@ function figOutcomePathHtml(){
   return figWrap('图12 项目成果转化路径图', '<div class="fig-flow">'+flow+'</div>');
 }
 // 按八章归位：返回该章应附的图与表 HTML
+// 每章图项：html 为图表片段，keys 为可锚定到小节/段落的关键词；命中即插到对应段落后，未命中退章末兜底
+function reportFigItems(){
+  return [
+    {re:/^一、项目概况/, items:[
+      {html:figFrameworkHtml(), keys:['立项背景','项目概况','总体思路','党建引领','建设背景','背景']},
+      {html:figMechanismHtml(), keys:['融合机制','党建与专业','共建','双高','机制保障','组织保障']}
+    ]},
+    {re:/^二、研究目标/, items:[
+      {html:figOrgHtml(), keys:['组织架构','工作室','队伍分工','分工','组织体系','架构']},
+      {html:figNeedsHtml(), keys:['需求分析','服务对象','师生需求','健康现状','人群','问题分析']}
+    ]},
+    {re:/^三、实施过程/, items:[
+      {html:stageTableHtml(), keys:['阶段安排','实施阶段','五阶段','时间安排','阶段进度','准备期','启动期','实施期','深化期','总结推广']},
+      {html:figRoadmapHtml(), keys:['实施路线','推进路径','阶段推进','工作步骤','阶段安排']},
+      {html:figServiceFlowHtml(), keys:['服务流程','工作流程','对接','评估筛查','方案制定','干预训练','随访回访','闭环']},
+      {html:figTeamHtml(), keys:['志愿队伍','队伍建设','人员分工','分组','骨干','志愿者']},
+      {html:figGanttHtml(), keys:['进度安排','实施进度','时间节点','排期','进度计划']}
+    ]},
+    {re:/^四、主要成效/, items:[
+      {html:metricsTableHtml(), keys:['指标完成','对照','目标完成','成效指标','完成情况']},
+      {html:metricBarsHtml(), keys:['完成率','达标情况','对比']},
+      {html:figServiceStatHtml(), keys:['服务分类','项目构成','分类统计','服务项目分布']},
+      {html:figBudgetPieHtml(), keys:['经费使用','预算支出','经费预算','开支','资金']},
+      {html:figIndicatorSystemHtml(), keys:['评价体系','指标维度','考核评价','成效评价']}
+    ]},
+    {re:/^五、成果清单/, items:[
+      {html:figOutcomePathHtml(), keys:['成果转化','成果运用','推广应用','辐射','教学转化']}
+    ]}
+  ];
+}
+// 整章图集拼接（兼容调试/旧入口）；正式预览与导出走 renderReportBody 的锚点穿插
 function repChapterExtra(title){
-  if(/^一、项目概况/.test(title))return figFrameworkHtml()+figMechanismHtml();
-  if(/^二、研究目标/.test(title))return figOrgHtml()+figNeedsHtml();
-  if(/^三、实施过程/.test(title))return stageTableHtml()+figRoadmapHtml()+figServiceFlowHtml()+figTeamHtml()+figGanttHtml();
-  if(/^四、主要成效/.test(title))return metricsTableHtml()+metricBarsHtml()+figServiceStatHtml()+figBudgetPieHtml()+figIndicatorSystemHtml();
-  if(/^五、成果清单/.test(title))return figOutcomePathHtml();
-  return '';
+  const m=reportFigItems().find(x=>x.re.test(title));
+  return m?m.items.map(x=>x.html).join(''):'';
+}
+// 正文行状态机：结项类型按小节/段落锚点插图，未命中图项收到章末；普通类型保持原案例/段落逻辑
+function renderReportBody(lines, rep, tag){
+  const figMap=rep?reportFigItems():[];
+  let pending=[], inCases=false; const out=[];
+  const flush=()=>{ if(pending.length){ out.push(pending.map(x=>x.html).join('')); pending=[]; } };
+  const attach=(text)=>{
+    const hit=pending.filter(x=>x.html&&x.keys.some(k=>text.includes(k)));
+    if(!hit.length)return;
+    hit.forEach(x=>pending.splice(pending.indexOf(x),1));
+    out.push(hit.map(x=>x.html).join(''));
+  };
+  lines.forEach(l=>{
+    if(/^成果材料/.test(l)){ inCases=true; out.push(tag.caseDivider()); return; }
+    if(inCases){
+      if(/^案例[一二三四五六七八九十]+[:：]/.test(l)){ out.push(tag.caseTitle(l)); return; }
+      if(/^[一二三四五六七八九十]+、/.test(l)){ out.push(tag.caseSub(l)); return; }
+      out.push(tag.para(l)); return;
+    }
+    if(/^[一二三四五六七八九十]+、/.test(l)){
+      flush();
+      const m=rep?figMap.find(x=>x.re.test(l)):null;
+      pending=m?m.items.map(x=>({html:x.html,keys:x.keys})):[];
+      out.push(tag.chapter(l)); return;
+    }
+    if(/^（[一二三四五六七八九十]+）/.test(l)){ out.push(tag.sub(l)); attach(l); return; }
+    out.push(tag.para(l)); attach(l);
+  });
+  flush();
+  return out.join('');
 }
 
 
@@ -675,8 +732,9 @@ ${REPORT_CHAPTERS.map((c,i)=>i+1+'. '+c).join('\n')}
 2. 佐证备注、工作举措、机制流程、服务分类、典型做法等定性内容，素材或台账未明确时，可结合本项目类型与运动康复/校园健康专业常识作稳妥、具体的表述与细节补充，使内容饱满、不流于空泛；
 3. 仍不得编造：获奖荣誉、论文著作、媒体名称、报道标题、个人事迹、外部评价及具体文件名；
 4. 对照立项书目标与任务逐项说明完成情况；按准备期、启动期、实施期、深化期、总结推广期梳理实施过程；第四章“主要成效与数据”须围绕台账指标逐项对照说明完成情况与佐证；
-5. 正文不自行绘制图片表格（对照表、阶段表、各类图由系统在对应章节插入），不出现“此处插入”类占位；不用#、*、-等markdown符号，输出纯文本；
-6. 正文目标 10000 字以上，各章均衡展开。
+5. 正文不自行绘制图片表格（对照表、阶段表、各类图由系统按小节插入对应位置），不出现“此处插入”类占位；不用#、*、-等markdown符号，输出纯文本；
+6. 每章内部用“（一）（二）”小标题分节，小节名贴合本节要点（如组织队伍、服务流程、阶段进度、指标对照、经费使用、成果转化等），一段一个意思，便于系统将对应图表插到相关小节正文之后；
+7. 正文目标 10000 字以上，各章均衡展开。
 项目信息与真实素材：${parsedMaterial}
 确认大纲：${finalOutline}`;
   let dR=await callRefine('write_part',{partPrompt:repPrompt,partType:'detail',maxTokens:8000});
@@ -898,24 +956,14 @@ function renderDoc(){
  ${coverHtml}
  <h2>目录</h2><div class="toc">${toc||'<p>（请先生成正文）</p>'}</div>
  ${photoBlock}
- ${(function(){
-   const lines=cleanContent.split('\n').map(x=>x.trim()).filter(Boolean);
-   let inCases=false;
-   return lines.map(l=>{
-    if(/^成果材料/.test(l)){inCases=true;return `<h2 class="part-divider">成果材料：教学案例</h2>`}
-    if(inCases){
-     if(/^案例[一二三四五六七八九十]+[:：]/.test(l))return `<h3 class="case-title">${l}</h3>`;
-     if(/^[一二三四五六七八九十]+、/.test(l))return `<h4 class="case-sub">${l}</h4>`;
-     return `<p>${l}</p>`;
-    }
-    if(/^[一二三四五六七八九十]+、/.test(l)){
-     const extra=rep?repChapterExtra(l):'';
-     return `<h2>${l}</h2>${extra}`;
-    }
-    if(/^（[一二三四五六七八九十]+）/.test(l))return `<h3>${l}</h3>`;
-    return `<p>${l}</p>`;
-   }).join('');
- })()}`;
+ ${renderReportBody(cleanContent.split('\n').map(x=>x.trim()).filter(Boolean), rep, {
+   chapter:l=>`<h2>${l}</h2>`,
+   sub:l=>`<h3>${l}</h3>`,
+   para:l=>`<p>${l}</p>`,
+   caseDivider:()=>`<h2 class="part-divider">成果材料：教学案例</h2>`,
+   caseTitle:l=>`<h3 class="case-title">${l}</h3>`,
+   caseSub:l=>`<h4 class="case-sub">${l}</h4>`
+ })}`;
  renderChapterPanel();
 }
 function copyAll(){if(!finalText){appToast('暂无正文可复制','error');return;}navigator.clipboard.writeText(finalText).then(()=>appToast('已复制正文','ok')).catch(()=>appToast('复制失败，请手动选择复制','error'))}
@@ -949,24 +997,14 @@ async function exportWord(){
  ${coverWord}
  <h2>目录</h2>${tocWord}
  ${photoTitle}${photoHtml}
- ${(function(){
-   const lines=cleanContent.split('\n').map(x=>x.trim()).filter(Boolean);
-   let inCases=false;
-   return lines.map(l=>{
-    if(/^成果材料/.test(l)){inCases=true;return '<h2 style="text-align:center;background:#1e3a5f;color:#fff;padding:10px">成果材料：教学案例</h2>'}
-    if(inCases){
-     if(/^案例[一二三四五六七八九十]+[:：]/.test(l))return '<h3 style="background:#f1f5f9;border-left:5px solid #2563eb;padding:8px 10px">'+l+'</h3>';
-     if(/^[一二三四五六七八九十]+、/.test(l))return '<h4 style="font-size:13pt;color:#2563eb;margin:12px 0 4px">'+l+'</h4>';
-     return '<p>'+l+'</p>';
-    }
-    if(/^[一二三四五六七八九十]+、/.test(l)){
-     const extra=rep?repChapterExtra(l):'';
-     return '<h2>'+l+'</h2>'+extra;
-    }
-    if(/^（[一二三四五六七八九十]+）/.test(l))return '<h3>'+l+'</h3>';
-    return '<p>'+l+'</p>';
-   }).join('');
- })()}
+ ${renderReportBody(cleanContent.split('\n').map(x=>x.trim()).filter(Boolean), rep, {
+   chapter:l=>'<h2>'+l+'</h2>',
+   sub:l=>'<h3>'+l+'</h3>',
+   para:l=>'<p>'+l+'</p>',
+   caseDivider:()=>'<h2 style="text-align:center;background:#1e3a5f;color:#fff;padding:10px">成果材料：教学案例</h2>',
+   caseTitle:l=>'<h3 style="background:#f1f5f9;border-left:5px solid #2563eb;padding:8px 10px">'+l+'</h3>',
+   caseSub:l=>'<h4 style="font-size:13pt;color:#2563eb;margin:12px 0 4px">'+l+'</h4>'
+ })}
  </body></html>`;
  let blob=new Blob(['\ufeff',html],{type:'application/msword'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nameInput.value+'_'+type.value+'.doc';document.body.appendChild(a);a.click();a.remove();
  }catch(e){appToast('导出失败：'+e.message,'error')}
