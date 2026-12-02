@@ -232995,6 +232995,50 @@ function toggleMockAiMode() {
 
 const BACKEND_API_URL = 'https://1482867313-g9lx8vpy0v.ap-guangzhou.tencentscf.com';
 
+// LLM 健康状态最小适配层：拉取后端 model-status，供路由跳过失效渠道（与主站一致）
+(function (global) {
+  'use strict';
+  var HEALTH_TTL = 10 * 60 * 1000;
+  var CACHE_KEY = 'llm_health_cache_v1';
+  var PROVIDER_BY_MODEL = {
+    'deepseek-chat': 'deepseek', 'deepseek-v4-pro': 'deepseek', 'deepseek-v4-flash': 'deepseek', 'deepseek-flash': 'deepseek',
+    'glm-5.3': 'glm', 'glm-4.5-air': 'glm', 'glm-4-flash': 'glm',
+    'kimi-k3': 'kimi', 'kimi-k2.6': 'kimi',
+    'qwen3.5-plus': 'qwen', 'qwen3.5-flash': 'qwen', 'qwen-flash': 'qwen', 'qwen-plus': 'qwen', 'qwen3-vl-plus': 'qwen', 'qwen-vl-ocr': 'qwen',
+    'hy3': 'hunyuan3', 'hy4-preview': 'hunyuan', 'hunyuan-hy4': 'hunyuan', 'hunyuan-pro': 'hunyuan'
+  };
+  function baseUrl() { return (typeof BACKEND_API_URL === 'string' && BACKEND_API_URL) ? BACKEND_API_URL : 'https://1482867313-g9lx8vpy0v.ap-guangzhou.tencentscf.com'; }
+  function modelToProvider(model) {
+    if (!model) return null;
+    var m = String(model).toLowerCase();
+    if (PROVIDER_BY_MODEL[m]) return PROVIDER_BY_MODEL[m];
+    if (m.indexOf('deepseek') >= 0) return 'deepseek';
+    if (m.indexOf('glm') >= 0) return 'glm';
+    if (m.indexOf('kimi') >= 0) return 'kimi';
+    if (m.indexOf('qwen') >= 0) return 'qwen';
+    if (m.indexOf('hy') === 0 || m.indexOf('hunyuan') >= 0) return 'hunyuan';
+    return null;
+  }
+  var cache = { ts: 0, data: {} };
+  try { var raw = localStorage.getItem(CACHE_KEY); if (raw) { var c = JSON.parse(raw); if (c && c.data) cache = c; } } catch (e) {}
+  function saveCache() { try { localStorage.setItem(CACHE_KEY, JSON.stringify(cache)); } catch (e) {} }
+  function healthOf(p) { return cache.data[p] || null; }
+  function isProviderDown(p) { var h = healthOf(p); return !h ? false : h.available === false; }
+  function isModelDown(m) { return isProviderDown(modelToProvider(m)); }
+  function ingestHealth(list) {
+    var map = {}; (list || []).forEach(function (x) { if (!x || !x.key) return; map[x.key] = { available: !!x.available, reason: x.reason || '', name: x.name || x.key }; });
+    if (Object.keys(map).length) { cache = { ts: Date.now(), data: map }; saveCache(); }
+  }
+  function loadHealth(force) {
+    if (!force && cache.data && (Date.now() - cache.ts) < HEALTH_TTL && Object.keys(cache.data).length) return Promise.resolve(cache.data);
+    return fetch(baseUrl() + '/api/model-status', { method: 'GET' }).then(function (r) { return r.json(); }).then(function (raw) {
+      var list = (raw && Array.isArray(raw.data)) ? raw.data : []; ingestHealth(list); return cache.data;
+    }).catch(function () { return cache.data; });
+  }
+  global.LLM = { modelToProvider: modelToProvider, isProviderDown: isProviderDown, isModelDown: isModelDown, healthOf: healthOf, ingestHealth: ingestHealth, loadHealth: loadHealth, baseUrl: baseUrl };
+  try { global.LLM.loadHealth(false); } catch (e) {}
+})(window);
+
 
 
 // AI模型选择（默认DeepSeek，可切换腾讯混元）
@@ -233105,13 +233149,13 @@ const TASK_PROFILES = {
 
   'topic_eval': { name: '选题评估', keyDims: ['logic', 'academic', 'creative'], weights: [0.4, 0.3, 0.3], chain: ['deepseek-v4-pro', 'glm-5.3', 'kimi-k3'] },
 
-  'literature_read': { name: '文献阅读', keyDims: ['longContext', 'academic', 'cnWriting'], weights: [0.5, 0.3, 0.2], chain: ['kimi-k3', 'qwen3.5-plus'] },
+  'literature_read': { name: '文献阅读', keyDims: ['longContext', 'academic', 'cnWriting'], weights: [0.5, 0.3, 0.2], chain: ['kimi-k3', 'qwen3.5-plus', 'glm-5.3', 'deepseek-chat'] },
 
   'data_analysis': { name: '数据分析', keyDims: ['code', 'logic', 'structured'], weights: [0.4, 0.3, 0.3], chain: ['deepseek-v4-pro', 'qwen3.5-plus'] },
 
   'chart_understand': { name: '图表理解', keyDims: ['multimodal', 'academic', 'logic'], weights: [0.5, 0.3, 0.2], chain: ['qwen3.5-plus', 'hy4-preview'] },
 
-  'format_check': { name: '格式检查', keyDims: ['instruction', 'structured', 'cnWriting'], weights: [0.5, 0.3, 0.2], chain: ['qwen3.5-plus', 'qwen3.5-flash'] },
+  'format_check': { name: '格式检查', keyDims: ['instruction', 'structured', 'cnWriting'], weights: [0.5, 0.3, 0.2], chain: ['qwen3.5-plus', 'qwen3.5-flash', 'glm-5.3', 'deepseek-chat'] },
 
   'rewrite': { name: '降重改写', keyDims: ['cnWriting', 'creative', 'instruction'], weights: [0.4, 0.3, 0.3], chain: ['glm-5.3', 'hy4-preview', 'deepseek-chat'] },
 
@@ -233143,7 +233187,7 @@ const TASK_PROFILES = {
 
   'image_understand': { name: '图片理解', keyDims: ['multimodal', 'academic', 'logic'], weights: [0.5, 0.3, 0.2], chain: ['qwen3.5-plus', 'hy4-preview'] },
 
-  'quick_qa': { name: '快速问答', keyDims: ['speed', 'instruction', 'cnWriting'], weights: [0.4, 0.35, 0.25], chain: ['qwen-flash', 'deepseek-v4-flash', 'qwen3.5-flash'] }
+  'quick_qa': { name: '快速问答', keyDims: ['speed', 'instruction', 'cnWriting'], weights: [0.4, 0.35, 0.25], chain: ['qwen-flash', 'deepseek-v4-flash', 'qwen3.5-flash', 'glm-5.3', 'deepseek-chat'] }
 
 };
 
@@ -233181,6 +233225,25 @@ function calcModelScore(modelId, taskType) {
 
 
 
+// 健康模型判定：后端健康缓存优先，其次本地故障计数；无数据时保守视为可用
+function _modelAlive(m) {
+
+  try {
+
+    if (window.LLM && window.LLM.isModelDown && window.LLM.isModelDown(m)) return false;
+
+    if (typeof StabilityModelFailover !== 'undefined' && StabilityModelFailover.health && StabilityModelFailover.health[m] && StabilityModelFailover.health[m].status === 'down') return false;
+
+  } catch (e) {}
+
+  return true;
+
+}
+
+function _filterAlive(list) { return (list || []).filter(_modelAlive); }
+
+
+
 // 自动路由：为特定任务选择最优模型
 
 function routeModel(taskType) {
@@ -233193,21 +233256,23 @@ function routeModel(taskType) {
 
   const task = TASK_PROFILES[taskType] || TASK_PROFILES['general'];
 
-  // 如果有预设的链式模型，返回第一个（单模型调用场景）
+  // 预设链式模型中取第一个健康模型；链内全失效时再按得分从健康模型里选
 
-  if (task.chain && task.chain.length > 0) {
+  var alive = _filterAlive(task.chain);
 
-    return task.chain[0];
+  if (alive.length > 0) {
+
+    return alive[0];
 
   }
-
-  // 否则按得分选择
 
   let bestModel = 'deepseek-chat';
 
   let bestScore = 0;
 
   AI_MODELS.forEach(m => {
+
+    if (!_modelAlive(m.value)) return;
 
     const score = calcModelScore(m.value, taskType);
 
@@ -233233,7 +233298,13 @@ function getModelChain(taskType) {
 
   const task = TASK_PROFILES[taskType] || TASK_PROFILES['general'];
 
-  return task.chain || [routeModel(taskType)];
+  var alive = _filterAlive(task.chain);
+
+  if (alive.length > 0) return alive;
+
+  var def = _filterAlive((TASK_PROFILES['general'] || {}).chain);
+
+  return def.length ? def : [routeModel(taskType)];
 
 }
 
@@ -233253,7 +233324,9 @@ function getTopNModels(taskType, n) {
 
   })).sort((a, b) => b.score - a.score);
 
-  return scored.slice(0, n).map(s => s.model);
+  var out = scored.filter(s => _modelAlive(s.model)).slice(0, n).map(s => s.model);
+
+  return out.length ? out : [routeModel(taskType)];
 
 }
 
